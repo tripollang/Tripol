@@ -4,11 +4,11 @@
 
 A programming language for building native applications, automation tools and modern software with clear syntax.
 
-TRIPOL is a free and open-source, statically checked programming language under Apache 2.0. The current public release is **v0.33.0 (SYNTAX R4)**. The detailed signatures and examples below retain the v0.31 compatibility catalog; for the expanded native v0.32 libraries, use the [official v0.32 reference](https://github.com/tripollang/Tripol/blob/v0.33.0/docs/standard-library-v032.md). The v0.32.1 CLI section describes the published terminal customization options.
+TRIPOL is a free and open-source, statically checked programming language under Apache 2.0. The current public release is **v0.33.0 (SYNTAX R4)**. Use SYNTAX R4 for new code. The native API supplement below takes precedence over the historical compatibility catalog. The v0.32.1 CLI section describes the published terminal customization options.
 
-TRIPOL es un lenguaje gratuito y de código abierto con comprobación estática de tipos. La versión pública es v0.33.0 (SYNTAX R4). El catálogo detallado de firmas y ejemplos conserva la base de compatibilidad v0.31; consulta la referencia oficial v0.32 para las bibliotecas nativas ampliadas. La sección de CLI v0.32.1 documenta las opciones publicadas de personalización.
+TRIPOL es un lenguaje gratuito y de código abierto con comprobación estática de tipos. La versión pública es v0.33.0 (SYNTAX R4). Prioriza SYNTAX R4 para código nuevo. El suplemento de API nativa tiene prioridad sobre el catálogo histórico de compatibilidad. La sección de CLI v0.32.1 documenta las opciones publicadas de personalización.
 
-[Release and downloads](https://github.com/tripollang/Tripol/releases/tag/v0.33.0) · [Documentation](https://tripollang.github.io/Tripol/docs/) · [Library catalog](https://tripollang.github.io/Tripol/docs/libraries-v031.html) · [Playground](https://tripollang.github.io/Tripol/playground/?engine=independent)
+[Release and downloads](https://github.com/tripollang/Tripol/releases/tag/v0.33.0) · [Documentation](https://tripollang.github.io/Tripol/docs/) · [Library catalog](https://tripollang.github.io/Tripol/docs/libraries-v032.html) · [Playground](https://tripollang.github.io/Tripol/playground/?engine=independent)
 
 ## 1. Instructions for AI assistants / Instrucciones para asistentes de IA
 
@@ -21,19 +21,24 @@ TRIPOL es un lenguaje gratuito y de código abierto con comprobación estática 
 
 - Escribe código legible, utiliza exclusivamente las firmas documentadas y anota tipos cuando sea necesario. No inventes APIs ni confundas las capacidades del navegador con las nativas. No afirmes que un programa fue probado si no lo ejecutaste. Protege las credenciales y usa servicios autorizados.
 
+- Default to SYNTAX R4: contextual lambdas, inferred callback parameters, typed lists and dictionaries, optional access and coalescing, and destructuring where useful. Prefer `bot.command(name, description, handler).option(...)` for slash commands; use the two-argument `bot.command(name, response)` for text commands. Never invent a shared interaction/message handler API.
+- Prioriza SYNTAX R4: lambdas contextuales, inferencia de callbacks, listas y diccionarios tipados, opcionales y desestructuración cuando simplifiquen el código. Distingue comandos slash de comandos de texto; no inventes una API híbrida. Consulta primero las firmas nativas actualizadas.
+
 ## 2. Release scope and tooling / Alcance y herramientas
 
-| Item / Elemento | v0.31.0 |
+| Item / Elemento | Published native catalog baseline (v0.32, included in v0.33) |
 | --- | --- |
 | Standard libraries / Bibliotecas estándar | 56 |
-| Public functions / Funciones públicas | 733 |
-| Methods / Métodos | 307 |
-| Signature variants / Variantes de firmas | 1,206 |
-| API examples / Ejemplos de API compilados en CI | 1,040 |
-| Playground examples / Ejemplos del Playground | 287 browser + 10 native-only |
+| Public functions / Funciones públicas | 856 |
+| Methods / Métodos | 484 |
+| Signature variants / Variantes de firmas | 1,521 |
+| Historical v0.31 CI API examples / Ejemplos históricos | 1,040 |
+| Historical v0.31 Playground examples / Ejemplos históricos | 287 browser + 10 native-only |
 | Native targets / Destinos nativos | Windows PE32+ and Linux ELF64, x86-64 |
 | Browser target / Destino web | WebAssembly with TRIPOL host ABI |
 | License / Licencia | Apache 2.0 |
+
+The inventory above excludes the separately documented Discord R4 additions; it is not an exact aggregate for v0.33. / El inventario no incluye las nuevas firmas de Discord R4; no representa un total exacto de v0.33.
 
 The native compiler is self-hosted and written in TRIPOL. The browser compiler is also written in TRIPOL. Native binaries do not require a language virtual machine. Networking and some platform operations require the bundled native transport or documented system dependencies.
 
@@ -337,7 +342,7 @@ func info(ctx) {
     ctx.reply(panel)
 }
 
-bot.slash("info", "Informacion del bot", info)
+bot.command("info", "Informacion del bot", info)
 
 bot.on_button("accept", func(ctx) {
     ctx.reply("Gracias!", true)
@@ -352,6 +357,49 @@ tripol-net-run.exe .\\bot.exe
 ```
 
 On Linux build for `--target linux` and run `tripol-net-run ./bot`. Set the token in the environment first, through a trusted local mechanism.
+
+### Typed user information / Información tipada del usuario (R4)
+
+```tripol
+import tripol.discord
+
+bot = discord.bot()
+
+func userinfo(ctx) {
+    user = ctx.user("usuario") ?? ctx.author
+
+    panel = discord.container("#5865F2")
+    panel.text("# Información del usuario")
+    panel.separator()
+    panel.text(f"**Usuario:** {user.name}")
+    panel.text(f"**ID:** {user.id}")
+    panel.text(f"**Cuenta creada:** {user.created_at}")
+    panel.text(f"**Se unió:** {user.joined_at ?? "Desconocido"}")
+    panel.thumbnail(user.avatar)
+    panel.separator()
+    panel.text("-# Powered by TRIPOL")
+
+    ctx.reply(panel)
+}
+
+bot.command("userinfo", "Información de un usuario", userinfo)
+    .option("usuario", "Selecciona un usuario", "user")
+
+bot.start()
+```
+
+### Text commands / Comandos de texto
+
+```tripol
+import tripol.discord
+
+bot = discord.bot()
+bot.prefix("!")
+bot.command("ping", "Pong!")
+bot.start()
+```
+
+Text commands require the appropriate Gateway message intents; slash commands use interactions. Legacy `bot.slash` remains supported. / Los comandos de texto requieren los intents de mensajes correspondientes; los slash usan interacciones. Se conserva `bot.slash` por compatibilidad.
 
 ### Deferred HTTP and interactive callbacks / HTTP diferido y callbacks interactivos
 
@@ -377,11 +425,11 @@ func dashboard(status:int)->discord.Components {
 
 bot=discord.bot()
 
-bot.slash("panel","Abre el panel interactivo",func(ctx) {
+bot.command("panel","Abre el panel interactivo",func(ctx) {
     ctx.reply(dashboard(200),true)
 })
 
-bot.slash("estado","Comprueba una página",func(ctx) {
+bot.command("estado","Comprueba una página",func(ctx) {
     ctx.respond(ctx.defer(true))
     response=await web.get("https://example.com")
     ctx.edit_reply("Estado: "+text(response.status))
@@ -458,9 +506,837 @@ Use the independent Playground for supported examples or compile with `tripc bui
 
 The updater supports Ed25519 signature verification, SHA-256 file validation and transactional activation and rollback through `tripol-net-run --tripc` when a trusted signed feed is configured. The official production feed is not active. Never bypass TLS, signature or hash checks; install published packages manually until it is configured.
 
+## Native API supplement — v0.33 / Suplemento de API nativa
+
+These published signature lists supersede older entries for the expanded modules. / Estas firmas publicadas tienen prioridad sobre las entradas antiguas de los módulos ampliados. Counts below are signature lines, not unique functions. / Los conteos son líneas de firmas, no funciones únicas.
+
+### FILES-R2 — 80 signature lines
+
+[Examples and limits / Ejemplos y límites](https://github.com/tripollang/Tripol/blob/v0.33.0/docs/files-r2.md)
+
+- `func create_text(path:string,content:string)->bool`
+- `func read_or(path:string,fallback:string="")->string`
+- `func first_line(path:string)->string`
+- `func line_count(path:string)->int`
+- `func contains_text(path:string,needle:string)->bool`
+- `func read(path:string) -> string`
+- `func write(path:string, content:string) -> int`
+- `func append(path:string, content:string) -> int`
+- `func write_line(path:string, content:string) -> int`
+- `func append_line(path:string, content:string) -> int`
+- `func read_lines(path:string)->string_list`
+- `func write_lines(path:string,lines:string_list)->int`
+- `func append_lines(path:string,lines:string_list)->int`
+- `func create(path:string)->bool`
+- `func clear(path:string)->bool`
+- `func delete(path:string)->bool`
+- `func copy(source:string,destination:string,replace=false)->int`
+- `func move(source:string,destination:string,replace=false)->int`
+- `func rename(path:string,name:string,replace=false)->int`
+- `func entry_count(path:string)->int`
+- `func is_empty_dir(path:string)->bool`
+- `func find_prefix(path:string,prefix:string)->string_list`
+- `func find_suffix(path:string,suffix:string)->string_list`
+- `func list_info(path:string)->list[FileInfo]`
+- `func mkdir(path:string)->bool`
+- `func ensure_dir(path:string)->bool`
+- `func rmdir(path:string)->bool`
+- `func entries(path:string)->string_list`
+- `func list_files(path:string)->string_list`
+- `func list_dirs(path:string)->string_list`
+- `func find_extension(path:string,extension:string)->string_list`
+- `func is_empty(path:string)->bool`
+- `func kind(path:string)->int`
+- `func exists(path:string)->bool`
+- `func is_file(path:string)->bool`
+- `func is_dir(path:string)->bool`
+- `func is_special(path:string)->bool`
+- `func size(path:string)->int`
+- `func info(path:string)->FileInfo`
+- `func read_binary(path:string,limit=65536)->ints`
+- `func write_binary(path:string,data:ints)->int`
+- `func create_binary(path:string,data:ints)->bool`
+- `func write_lines_atomic(path:string,lines:string_list,replace=true)->int`
+- `func write_binary_atomic(path:string,data:ints,replace=true)->int`
+- `func write_atomic(path:string,content:string,replace=true)->int`
+- `func File.create_text(self:File,content:string)->bool`
+- `func File.read_or(self:File,fallback:string="")->string`
+- `func File.first_line(self:File)->string`
+- `func File.line_count(self:File)->int`
+- `func File.contains_text(self:File,needle:string)->bool`
+- `func File.is_empty(self:File)->bool`
+- `func File.append_lines(self:File,lines:string_list)->int`
+- `func file(path:string)->File`
+- `func File.read(self:File)->string`
+- `func File.write(self:File,content:string)->int`
+- `func File.append(self:File,content:string)->int`
+- `func File.read_lines(self:File)->string_list`
+- `func File.write_lines(self:File,lines:string_list)->int`
+- `func File.read_binary(self:File,limit=65536)->ints`
+- `func File.write_binary(self:File,data:ints)->int`
+- `func File.write_atomic(self:File,content:string,replace=true)->int`
+- `func File.create(self:File)->bool`
+- `func File.exists(self:File)->bool`
+- `func File.size(self:File)->int`
+- `func File.info(self:File)->FileInfo`
+- `func File.clear(self:File)->bool`
+- `func File.delete(self:File)->bool`
+- `func File.copy_to(self:File,destination:string,replace=false)->int`
+- `func File.move_to(self:File,destination:string,replace=false)->int`
+- `func Directory.count(self:Directory)->int`
+- `func Directory.info(self:Directory)->list[FileInfo]`
+- `func directory(path:string)->Directory`
+- `func Directory.exists(self:Directory)->bool`
+- `func Directory.create(self:Directory)->bool`
+- `func Directory.entries(self:Directory)->string_list`
+- `func Directory.files(self:Directory)->string_list`
+- `func Directory.directories(self:Directory)->string_list`
+- `func Directory.find(self:Directory,extension:string)->string_list`
+- `func Directory.remove(self:Directory)->bool`
+- `func Directory.file(self:Directory,name:string)->File`
+
+### PROCESS-R2 — 49 signature lines
+
+[Examples and limits / Ejemplos y límites](https://github.com/tripollang/Tripol/blob/v0.33.0/docs/process-r2.md)
+
+- `func id() ->int`
+- `func platform() ->string`
+- `func exit(code=0) ->int`
+- `func supported() ->bool`
+- `func is_windows() ->bool`
+- `func is_linux() ->bool`
+- `func executable() ->string`
+- `func cwd() ->string`
+- `func argc() ->int`
+- `func arg(index:int,fallback="") ->string`
+- `func args() ->string_list`
+- `func env(name:string) ->string`
+- `func run_inherited(path:string) ->int`
+- `func ProcessResult.ok(self:ProcessResult) ->bool`
+- `func ProcessResult.failed(self:ProcessResult) ->bool`
+- `func ProcessResult.timed_out(self:ProcessResult) ->bool`
+- `func ChildProcess.write_hex(self:ChildProcess,hex:string) ->ProcessWrite`
+- `func ChildProcess.write(self:ChildProcess,value:string) ->ProcessWrite`
+- `func ChildProcess.close_stdin(self:ChildProcess) ->bool`
+- `func ChildProcess.read(self:ChildProcess) ->string`
+- `func ChildProcess.read_error(self:ChildProcess) ->string`
+- `func ChildProcess.running(self:ChildProcess) ->bool`
+- `func ChildProcess.sample(self:ChildProcess) ->ProcessSample`
+- `func ChildProcess.elapsed(self:ChildProcess) ->int`
+- `func ChildProcess.exit_code(self:ChildProcess) ->int`
+- `func ChildProcess.terminate(self:ChildProcess) ->bool`
+- `func ChildProcess.close(self:ChildProcess) ->int`
+- `func ChildProcess.result(self:ChildProcess) ->ProcessResult`
+- `func ChildProcess.wait(self:ChildProcess) ->ProcessResult`
+- `func command(path:string) ->ProcessCommand`
+- `func ProcessCommand.directory(self:ProcessCommand,path:string) ->bool`
+- `func ProcessCommand.timeout(self:ProcessCommand,milliseconds:int) ->bool`
+- `func ProcessCommand.arguments(self:ProcessCommand,values:string_list) ->bool`
+- `func ProcessCommand.environment(self:ProcessCommand,name:string,value:string) ->bool`
+- `func ProcessCommand.inherit_environment(self:ProcessCommand,enabled=true) ->bool`
+- `func ProcessCommand.tree(self:ProcessCommand,enabled=true) ->bool`
+- `func ProcessCommand.start(self:ProcessCommand) ->ChildProcess`
+- `func ProcessCommand.run(self:ProcessCommand) ->ProcessResult`
+- `func start(path:string,args:string_list,directory=".",timeout=10000) ->ChildProcess`
+- `func start(path:string,directory=".",timeout=10000) ->ChildProcess`
+- `func run(path:string,args:string_list,directory=".",timeout=10000) ->ProcessResult`
+- `func run(path:string,directory=".",timeout=10000) ->ProcessResult`
+- `func capture(path:string,directory=".",timeout=10000) ->ProcessResult`
+- `func ProcessCommand.run_async(self:ProcessCommand) ->task[ProcessResult]`
+- `func BinaryProcessResult.ok(self:BinaryProcessResult) ->bool`
+- `func ChildProcess.read_hex(self:ChildProcess) ->string`
+- `func ChildProcess.read_error_hex(self:ChildProcess) ->string`
+- `func ChildProcess.wait_binary(self:ChildProcess) ->BinaryProcessResult`
+- `func ProcessCommand.run_binary(self:ProcessCommand) ->BinaryProcessResult`
+
+### SYSTEM-R2 — 27 signature lines
+
+[Examples and limits / Ejemplos y límites](https://github.com/tripollang/Tripol/blob/v0.33.0/docs/system-r2.md)
+
+- `func platform() -> string`
+- `func architecture() -> string`
+- `func compiler() -> string`
+- `func is_windows() -> bool`
+- `func is_linux() -> bool`
+- `func os() ->string`
+- `func env(name:string) ->string`
+- `func cwd() ->string`
+- `func executable() ->string`
+- `func identity() ->Identity`
+- `func hostname() ->string`
+- `func username() ->string`
+- `func os_version() ->string`
+- `func temp_dir() ->string`
+- `func home_dir() ->string`
+- `func uptime() ->int`
+- `func CpuInfo.valid(self:CpuInfo) ->bool`
+- `func cpu(sample_ms=100) ->CpuInfo`
+- `func RamInfo.valid(self:RamInfo) ->bool`
+- `func RamInfo.used(self:RamInfo) ->int`
+- `func RamInfo.usage(self:RamInfo) ->float`
+- `func ram() ->RamInfo`
+- `func Disk.used(self:Disk) ->int`
+- `func disks() ->list[Disk]`
+- `func hardware() ->Hardware`
+- `func memory_details() ->MemoryDetails`
+- `func disk_space(path:string) ->Disk`
+
+### CRYPTO-R2 — 35 signature lines
+
+[Examples and limits / Ejemplos y límites](https://github.com/tripollang/Tripol/blob/v0.33.0/docs/crypto-r2.md)
+
+- `func sha256_bytes(data:ints) ->ints`
+- `func sha256(data:ints) ->string`
+- `func sha256_text(value:string) ->string`
+- `func CryptoResult.ok(self:CryptoResult) ->bool`
+- `func CryptoResult.bytes(self:CryptoResult) ->ints`
+- `func Ciphertext.ok(self:Ciphertext) ->bool`
+- `func Ciphertext.bytes(self:Ciphertext) ->ints`
+- `func sha512(data:ints) ->CryptoResult`
+- `func sha512_text(value:string) ->CryptoResult`
+- `func hmac_sha256(key:ints,data:ints) ->CryptoResult`
+- `func hmac_sha512(key:ints,data:ints) ->CryptoResult`
+- `func random_bytes(count:int) ->CryptoResult`
+- `func seal(key:ints,data:ints,aad:ints) ->Ciphertext`
+- `func seal(key:ints,data:ints) ->Ciphertext`
+- `func aes_gcm_encrypt(key:ints,nonce:ints,data:ints,aad:ints) ->Ciphertext`
+- `func aes_gcm_encrypt(key:ints,nonce:ints,data:ints) ->Ciphertext`
+- `func open(key:ints,message:Ciphertext,aad:ints) ->CryptoResult`
+- `func open(key:ints,message:Ciphertext) ->CryptoResult`
+- `func aes_gcm_decrypt(key:ints,nonce:ints,cipher:ints,tag:ints,aad:ints) ->CryptoResult`
+- `func ed25519_public_key(seed:ints) ->CryptoResult`
+- `func ed25519_sign(seed:ints,data:ints) ->CryptoResult`
+- `func ed25519_verify(public_key:ints,data:ints,signature:ints) ->bool`
+- `func sha3_256(data:ints) ->CryptoResult`
+- `func sha3_512(data:ints) ->CryptoResult`
+- `func sha3_256_text(value:string) ->CryptoResult`
+- `func hkdf_sha256(key:ints,salt:ints,info:ints,count=32) ->CryptoResult`
+- `func chacha_seal(key:ints,data:ints,aad:ints) ->Ciphertext`
+- `func chacha_encrypt(key:ints,nonce:ints,data:ints,aad:ints) ->Ciphertext`
+- `func chacha_open(key:ints,message:Ciphertext,aad:ints) ->CryptoResult`
+- `func x25519_public_key(key:ints) ->CryptoResult`
+- `func x25519_shared_secret(key:ints,peer:ints) ->CryptoResult`
+- `func PasswordHash.ok(self:PasswordHash) ->bool`
+- `func password_hash(password:string,memory_kib=65536,passes=3,lanes=1) ->PasswordHash`
+- `func password_verify(password:string,encoded:string) ->bool`
+- `func token(size=32) ->CryptoResult`
+
+### REGEX-R2 — 23 signature lines
+
+[Examples and limits / Ejemplos y límites](https://github.com/tripollang/Tripol/blob/v0.33.0/docs/regex-r2.md)
+
+- `func compile(pattern:string,ignore_case=false,multiline=false,dot_all=false) ->Pattern`
+- `func Pattern.valid(self:Pattern) ->bool`
+- `func valid(pattern:string) ->bool`
+- `func Pattern.find(self:Pattern,value:string,start=0) ->Match`
+- `func Pattern.matches(self:Pattern,value:string) ->bool`
+- `func matches(pattern:string,value:string) ->bool`
+- `func find(pattern:string,value:string,start=0) ->Match`
+- `func Match.span(self:Match,index=0) ->Span`
+- `func Match.participated(self:Match,index:int) ->bool`
+- `func Match.group(self:Match,index=0) ->string`
+- `func Pattern.find_all(self:Pattern,value:string,start=0) ->SearchResult`
+- `func Pattern.replace(self:Pattern,value:string,replacement:string,all=false) ->Replacement`
+- `func escape(value:string) ->string`
+- `func pattern() ->PatternBuilder`
+- `func PatternBuilder.literal(self:PatternBuilder,value:string) ->bool`
+- `func PatternBuilder.digits(self:PatternBuilder,min=1,max=1) ->bool`
+- `func PatternBuilder.letters(self:PatternBuilder,min=1,max=1) ->bool`
+- `func PatternBuilder.compile(self:PatternBuilder,ignore_case=false,multiline=false,dot_all=false) ->Pattern`
+- `func PatternBuilder.matches(self:PatternBuilder,value:string) ->bool`
+- `func Pattern.count(self:Pattern,value:string) ->int`
+- `func Pattern.extract(self:Pattern,value:string) ->TextResults`
+- `func Pattern.split(self:Pattern,value:string) ->TextResults`
+- `func Pattern.replace_literal(self:Pattern,value:string,replacement:string,all=false) ->Replacement`
+
+### JSON-R2 — 72 signature lines
+
+[Examples and limits / Ejemplos y límites](https://github.com/tripollang/Tripol/blob/v0.33.0/docs/json-r2.md)
+
+- `func quote(s:string) -> string`
+- `func integer(n:int) -> string`
+- `func boolean(b:bool) -> string`
+- `func pair(key:string,value:string) -> string`
+- `func integers(a:ints) -> string`
+- `func ws(s:string,i:int,n:int) ->int`
+- `func hex(b:int) ->bool`
+- `func digit(b:int) ->bool`
+- `func quoted(s:string,i:int,n:int) ->int`
+- `func string_equals(raw:string,value:string) ->bool`
+- `func unquote(raw:string) ->string`
+- `func literal(s:string,i:int,n:int,w:string) ->int`
+- `func number(s:string,i:int,n:int) ->int`
+- `func value(s:string,i:int,n:int,depth:int) ->int`
+- `func valid(s:string) ->bool`
+- `func get_raw(s:string,key:string) ->string`
+- `func get_raw_large(s:string,key:string) ->string`
+- `func Fields.raw(self:Fields,index:int) ->string`
+- `func fields(s:string,keys:string_list) ->Fields`
+- `func object() ->Object`
+- `func Object.set(self:Object,key:string,value:string) ->bool`
+- `func Object.set(self:Object,key:string,value:int) ->bool`
+- `func Object.set(self:Object,key:string,value:bool) ->bool`
+- `func Object.set(self:Object,key:string,value:Object) ->bool`
+- `func Object.encode(self:Object) ->string`
+- `func Object.with(self:Object,key:string,value:string) ->Object`
+- `func Object.with(self:Object,key:string,value:int) ->Object`
+- `func Object.with(self:Object,key:string,value:bool) ->Object`
+- `func Object.with(self:Object,key:string,value:Object) ->Object`
+- `func parse(source:string) ->Value`
+- `func Value.ok(self:Value) ->bool`
+- `func Value.encode(self:Value) ->string`
+- `func Value.kind(self:Value) ->string`
+- `func Value.is_null(self:Value) ->bool`
+- `func Value.as_text(self:Value,fallback="") ->string`
+- `func Value.as_int(self:Value,fallback=0) ->int`
+- `func Value.as_float(self:Value,fallback=0.0) ->float`
+- `func Value.as_bool(self:Value,fallback=false) ->bool`
+- `func Value.get(self:Value,key:string) ->Value`
+- `func Value.at(self:Value,index:int) ->Value`
+- `func Value.pointer(self:Value,path:string) ->Value`
+- `func array() ->Array`
+- `func Value.as_array(self:Value) ->Array`
+- `func Array.size(self:Array) ->int`
+- `func Array.get(self:Array,index:int) ->Value`
+- `func Array.add(self:Array,item:Value) ->bool`
+- `func Array.add(self:Array,item:string) ->bool`
+- `func Array.add(self:Array,item:int) ->bool`
+- `func Array.add(self:Array,item:bool) ->bool`
+- `func Array.add(self:Array,item:float) ->bool`
+- `func Array.add(self:Array,item:Object) ->bool`
+- `func Array.add(self:Array,item:Array) ->bool`
+- `func Array.add_null(self:Array) ->bool`
+- `func Array.set(self:Array,index:int,item:Value) ->bool`
+- `func Array.remove(self:Array,index:int) ->bool`
+- `func Array.encode(self:Array) ->string`
+- `func Object.size(self:Object) ->int`
+- `func Object.get(self:Object,key:string) ->Value`
+- `func Object.has(self:Object,key:string) ->bool`
+- `func Object.keys(self:Object) ->string_list`
+- `func Object.set(self:Object,key:string,item:Value) ->bool`
+- `func Object.set(self:Object,key:string,item:Array) ->bool`
+- `func Object.set(self:Object,key:string,item:float) ->bool`
+- `func Object.set_null(self:Object,key:string) ->bool`
+- `func Object.remove(self:Object,key:string) ->bool`
+- `func Value.as_object(self:Value) ->ObjectResult`
+- `func read_value(path:string) ->Value`
+- `func write_value(path:string,document:Value) ->bool`
+- `func Value.select(self:Value,paths:string_list) ->list[Value]`
+- `func Value.compact(self:Value) ->string`
+- `func Array.map(self:Array,transform:func(Value)->Value) ->Array`
+- `func merge_patch(target:Value,patch:Value) ->Value`
+
+### NETWORK-R2 — 50 signature lines
+
+[Examples and limits / Ejemplos y límites](https://github.com/tripollang/Tripol/blob/v0.33.0/docs/network-r2.md)
+
+- `func ipv4(a:int,b:int,c:int,d:int) ->int`
+- `func exchange(address:int,port:int,request:string) ->string`
+- `func loopback() ->int`
+- `func SocketResult.ok(self:SocketResult) ->bool`
+- `func datagram(address:string,port:int,data:string,timeout=1000) ->SocketTask`
+- `func datagram_hex(address:string,port:int,data:string,timeout=1000) ->SocketTask`
+- `func tcp(address:string,port:int,data:string,timeout=5000) ->SocketTask`
+- `func SocketTask.poll(self:SocketTask) ->SocketResult`
+- `func SocketTask.wait(self:SocketTask) ->SocketResult`
+- `func SocketTask.cancel(self:SocketTask) ->bool`
+- `func SocketTask.close(self:SocketTask) ->bool`
+- `func resolve(host:string) ->ResolveResult`
+- `func resolve_async(host:string,timeout=5000,nameserver="") ->DnsTask`
+- `func DnsTask.poll(self:DnsTask) ->ResolveResult`
+- `func DnsTask.cancel(self:DnsTask) ->bool`
+- `func DnsTask.wait(self:DnsTask) ->ResolveResult`
+- `func connect_start(host:string,port:int) ->Connection`
+- `func connect(host:string,port:int,timeout=5000) ->Connection`
+- `func Connection.open(self:Connection) ->bool`
+- `func Connection.status(self:Connection) ->string`
+- `func Connection.wait(self:Connection,timeout=5000) ->bool`
+- `func Connection.close(self:Connection) ->bool`
+- `func Connection.shutdown_write(self:Connection) ->bool`
+- `func Connection.keep_alive(self:Connection,enabled=true) ->bool`
+- `func Connection.no_delay(self:Connection,enabled=true) ->bool`
+- `func Connection.send(self:Connection,data:string) ->WriteResult`
+- `func Connection.send_hex(self:Connection,data:string) ->WriteResult`
+- `func Connection.send_all(self:Connection,data:string,timeout=5000) ->WriteResult`
+- `func Connection.send_all_hex(self:Connection,encoded:string,timeout=5000) ->WriteResult`
+- `func Connection.read(self:Connection,maximum=8192) ->StreamRead`
+- `func Connection.receive(self:Connection,maximum=8192,timeout=5000) ->StreamRead`
+- `func StreamRead.ok(self:StreamRead) ->bool`
+- `func StreamRead.bytes(self:StreamRead) ->ints`
+- `func decode_text(hex:string) ->string`
+- `func StreamRead.text(self:StreamRead) ->string`
+- `func listen(port:int,host="127.0.0.1") ->Listener`
+- `func listen_tls(port:int,certificate:string,key:string,host="127.0.0.1") ->Listener`
+- `func Listener.open(self:Listener) ->bool`
+- `func Listener.try_accept(self:Listener) ->Connection`
+- `func Listener.accept(self:Listener,timeout=5000) ->Connection`
+- `func Listener.close(self:Listener) ->bool`
+- `func bind_datagram(port:int,host="127.0.0.1") ->DatagramSocket`
+- `func DatagramSocket.open(self:DatagramSocket) ->bool`
+- `func DatagramSocket.send_hex(self:DatagramSocket,host:string,port:int,hex:string) ->WriteResult`
+- `func DatagramSocket.send(self:DatagramSocket,host:string,port:int,value:string) ->WriteResult`
+- `func DatagramSocket.read(self:DatagramSocket) ->Datagram`
+- `func DatagramSocket.receive(self:DatagramSocket,timeout=5000) ->Datagram`
+- `func DatagramSocket.close(self:DatagramSocket) ->bool`
+- `func Datagram.bytes(self:Datagram) ->ints`
+- `func Datagram.text(self:Datagram) ->string`
+
+### WEB-R3 — 106 signature lines
+
+[Examples and limits / Ejemplos y límites](https://github.com/tripollang/Tripol/blob/v0.33.0/docs/web-r3.md)
+
+- `func get_raw(address:int,port:int,host:string,path:string) ->string`
+- `func status(response:string) ->int`
+- `func body(response:string) ->string`
+- `func Response.ok(self:Response) ->bool`
+- `func Response.json(self:Response) ->string`
+- `func Response.header(self:Response,name:string) ->string`
+- `func request(method:string,url:string) ->Request`
+- `func secure_request(method:string,url:string) ->Request`
+- `func Request.header(self:Request,name:string,value:string) ->bool`
+- `func Request.query(self:Request,name:string,value:string) ->bool`
+- `func Request.form(self:Request,name:string,value:string) ->bool`
+- `func Request.file(self:Request,name:string,path:string) ->bool`
+- `func Request.bearer(self:Request,token:string) ->bool`
+- `func Request.basic(self:Request,user:string,password:string) ->bool`
+- `func Request.api_key(self:Request,name:string,value:string) ->bool`
+- `func Request.timeout(self:Request,milliseconds:int) ->bool`
+- `func Request.redirects(self:Request,policy="same-origin") ->bool`
+- `func Request.retries(self:Request,count=1) ->bool`
+- `func Request.text(self:Request,value:string) ->bool`
+- `func Request.json(self:Request,value:string) ->bool`
+- `func Request.json(self:Request,value:json.Object) ->bool`
+- `func Request.download_to(self:Request,path:string) ->bool`
+- `func parse_response(raw:string) ->Response`
+- `func Request.send(self:Request) ->Response`
+- `func Request.start(self:Request) ->Task`
+- `func Task.poll(self:Task) ->Response`
+- `func Task.await(self:Task) ->Response`
+- `func Task.cancel(self:Task) ->bool`
+- `func Task.progress(self:Task) ->Progress`
+- `func client() ->Client`
+- `func secure_client() ->Client`
+- `func Client.base_url(self:Client,url:string) ->bool`
+- `func Client.cookies(self:Client,enabled=true) ->bool`
+- `func Client.cookie_file(self:Client,path:string) ->bool`
+- `func Client.timeout(self:Client,milliseconds:int) ->bool`
+- `func Client.bearer(self:Client,token:string) ->bool`
+- `func Client.basic(self:Client,user:string,password:string) ->bool`
+- `func Client.api_key(self:Client,name:string,value:string) ->bool`
+- `func Client.redirects(self:Client,policy="same-origin") ->bool`
+- `func Client.retries(self:Client,count=1) ->bool`
+- `func Client.metrics(self:Client) ->ClientMetrics`
+- `func Client.request(self:Client,method:string,url:string) ->Request`
+- `func Client.close(self:Client) ->bool`
+- `func Client.get(self:Client,url:string) ->Response`
+- `func Client.delete(self:Client,url:string) ->Response`
+- `func Client.head(self:Client,url:string) ->Response`
+- `func Client.options(self:Client,url:string) ->Response`
+- `func Client.post(self:Client,url:string,body:string) ->Response`
+- `func Client.post(self:Client,url:string,body:json.Object) ->Response`
+- `func Client.put(self:Client,url:string,body:string) ->Response`
+- `func Client.patch(self:Client,url:string,body:string) ->Response`
+- `func secure_get(url:string) ->Response`
+- `func secure_get(host:string,path:string) ->string`
+- `func get(url:string) ->Response`
+- `func delete(url:string) ->Response`
+- `func head(url:string) ->Response`
+- `func options(url:string) ->Response`
+- `func post(url:string,body:string) ->Response`
+- `func post(url:string,body:json.Object) ->Response`
+- `func put(url:string,body:string) ->Response`
+- `func patch(url:string,body:string) ->Response`
+- `func download(url:string,path:string) ->Response`
+- `func download(url:string,path:string,callback:func(Progress)->void) ->Response`
+- `func Request.send(self:Request,callback:func(Progress)->void) ->Response`
+- `func Task.id(self:Task) ->int`
+- `func group() ->TaskGroup`
+- `func TaskGroup.add(self:TaskGroup,job:Task) ->bool`
+- `func TaskGroup.cancel(self:TaskGroup) ->int`
+- `func TaskGroup.await(self:TaskGroup) ->list[Response]`
+- `func Incoming.header(self:Incoming,name:string) ->string`
+- `func Incoming.param(self:Incoming,name:string) ->string`
+- `func Incoming.cookie(self:Incoming,name:string) ->string`
+- `func Incoming.body(self:Incoming) ->string`
+- `func Incoming.content_length(self:Incoming) ->int`
+- `func response(status=200) ->ServerReply`
+- `func stream_response(next:func(int)->string,status=200) ->ServerReply`
+- `func file_response(path:string,content_type="application/octet-stream") ->ServerReply`
+- `func ServerReply.header(self:ServerReply,name:string,value:string) ->bool`
+- `func text_response(value:string,status=200) ->ServerReply`
+- `func json_response(value:json.Object,status=200) ->ServerReply`
+- `func router() ->Router`
+- `func Router.route(self:Router,method:string,path:string,callback:func(Incoming)->ServerReply) ->bool`
+- `func Router.route_template(self:Router,method:string,path:string,callback:func(Incoming)->ServerReply) ->bool`
+- `func Router.use(self:Router,middleware:func(Incoming)->bool) ->bool`
+- `func Router.dispatch(self:Router,request:Incoming) ->ServerReply`
+- `func listen(port:int,host="127.0.0.1") ->Server`
+- `func listen_tls(port:int,certificate:string,key:string,host="127.0.0.1") ->Server`
+- `func Server.close(self:Server) ->bool`
+- `func Server.serve(self:Server,app:Router,max_requests=32,timeout=5000) ->ServeResult`
+- `func Server.serve_once(self:Server,app:Router,timeout=5000) ->ServeResult`
+- `func ServerReply.cookie(self:ServerReply,name:string,value:string,max_age=3600,secure=true) ->bool`
+- `func sessions() ->Sessions`
+- `func Sessions.prune(self:Sessions) ->int`
+- `func Sessions.issue(self:Sessions,value:string,seconds=3600) ->string`
+- `func Sessions.get(self:Sessions,id:string) ->SessionValue`
+- `func Sessions.revoke(self:Sessions,id:string) ->bool`
+- `func Sessions.save(self:Sessions,path:string) ->bool`
+- `func Sessions.load(self:Sessions,path:string) ->bool`
+- `func WebSocketMessage.text(self:WebSocketMessage) ->string`
+- `func WebSocket.open(self:WebSocket) ->bool`
+- `func Server.websocket(self:Server,path:string,timeout=5000,origin="") ->WebSocket`
+- `func Server.websocket(self:Server,path:string,protocols:string_list,timeout=5000,origin="") ->WebSocket`
+- `func WebSocket.send_text(self:WebSocket,value:string,timeout=5000) ->bool`
+- `func WebSocket.send_binary(self:WebSocket,hex:string,timeout=5000) ->bool`
+- `func WebSocket.close(self:WebSocket,code=1000) ->bool`
+- `func WebSocket.receive(self:WebSocket,timeout=5000) ->WebSocketMessage`
+
+### DISCORD-R4 — 337 signature lines
+
+[Examples and limits / Ejemplos y límites](https://github.com/tripollang/Tripol/blob/v0.33.0/docs/discord-r4.md)
+
+- `func gateway() ->string`
+- `func api_host() ->string`
+- `func token() ->string`
+- `func channel_path(channel:string) ->string`
+- `func send(channel:string,message:string) ->bool`
+- `func latest(channel:string) ->string`
+- `func message_id(message:string) ->int`
+- `func matches(message:string,command:string) ->bool`
+- `func listen(channel:string,command:string,response:string) ->int`
+- `func login(secret:string) ->bool`
+- `func login_env() ->bool`
+- `func channel(id:string) ->bool`
+- `func reply(command:string,response:string) ->bool`
+- `func reset() ->bool`
+- `func configured() ->bool`
+- `func preview(command:string) ->string`
+- `func dispatch(message:string) ->string`
+- `func send_to(id:string,message:string) ->bool`
+- `func has_channel() ->bool`
+- `func all_channels() ->bool`
+- `func say(message:string) ->bool`
+- `func parse_latest(result:string) ->string`
+- `func run_rest() ->int`
+- `func setup(secret:string,id:string) ->bool`
+- `func status(value:string) ->bool`
+- `func activity(value:string) ->bool`
+- `func welcome(value:string) ->bool`
+- `func connected() ->bool`
+- `func ping() ->int`
+- `func identify_payload(intents=33281) ->string`
+- `func heartbeat_payload(sequence:int) ->string`
+- `func event_channel(event:string) ->string`
+- `func gateway_reply(event:string) ->string`
+- `func Message.matches(self:Message,content:string) ->bool`
+- `func Message.reply(self:Message,content:string) ->string`
+- `func ignore_message(message:Message) ->string`
+- `func event_id(raw:string) ->string`
+- `func dispatch_message(event:string,handler:func(Message)->string) ->string`
+- `func run(intents=33281) ->int`
+- `func run_handler(handler:func(Message)->string,intents=33281) ->int`
+- `func run_session(handler:func(Message)->string,intents:int,keys:string_list,handlers:list[func(Interaction)->string]) ->int`
+- `func bot() ->Bot`
+- `func Bot.prefix(self:Bot,value:string) ->bool`
+- `func Bot.status(self:Bot,value:string) ->bool`
+- `func Bot.activity(self:Bot,value:string) ->bool`
+- `func Bot.command(self:Bot,name:string,response:string) ->bool`
+- `func Bot.preview(self:Bot,content:string) ->string`
+- `func Bot.on_message(self:Bot,handler:func(Message)->string) ->bool`
+- `func Bot.preview_event(self:Bot,event:string) ->string`
+- `func Bot.start(self:Bot) ->int`
+- `func Bot.start_with_events(self:Bot,registry:GatewayEvents) ->int`
+- `func GatewayEvent.field(self:GatewayEvent,name:string) ->string`
+- `func ignore_gateway_event(event:GatewayEvent) ->bool`
+- `func events() ->GatewayEvents`
+- `func gateway_intent(name:string) ->int`
+- `func GatewayEvents.intent(self:GatewayEvents,name:string) ->bool`
+- `func GatewayEvents.intent_mask(self:GatewayEvents) ->int`
+- `func gateway_event_name(name:string) ->string`
+- `func GatewayEvents.on(self:GatewayEvents,name:string,handler:func(GatewayEvent)->bool) ->bool`
+- `func GatewayEvents.on_http(self:GatewayEvents,name:string,handler:func(GatewayEvent)->bool) ->bool`
+- `func GatewayEvents.on_http_delivery(self:GatewayEvents,name:string,handler:func(GatewayEvent)->bool) ->bool`
+- `func deliver_gateway_event(event:string,name:string,handler:func(GatewayEvent)->bool) ->bool`
+- `func GatewayEvents.preview(self:GatewayEvents,event:string) ->bool`
+- `func embed() ->Embed`
+- `func Embed.title(self:Embed,value:string) ->bool`
+- `func Embed.description(self:Embed,value:string) ->bool`
+- `func Embed.footer(self:Embed,value:string,icon_url="") ->bool`
+- `func rgb_color(value:string) ->int`
+- `func Embed.color(self:Embed,value:string) ->bool`
+- `func Embed.url(self:Embed,value:string) ->bool`
+- `func Embed.image(self:Embed,value:string) ->bool`
+- `func Embed.thumbnail(self:Embed,value:string) ->bool`
+- `func Embed.field(self:Embed,label:string,value:string,inline=false) ->bool`
+- `func Embed.text_size(self:Embed) ->int`
+- `func Embed.entry(self:Embed) ->string`
+- `func Embed.payload(self:Embed) ->string`
+- `func Embed.send(self:Embed,channel_id:string) ->bool`
+- `func Embed.send_files(self:Embed,channel_id:string,paths:string_list) ->string`
+- `func attachment_name_valid(filename:string) ->bool`
+- `func attachment_url(filename:string) ->string`
+- `func attachment_media_url(value:string) ->bool`
+- `func upload_envelope(payload:string,paths:string_list) ->string`
+- `func send_attachments(channel_id:string,payload:string,paths:string_list) ->string`
+- `func media_url(value:string) ->bool`
+- `func components() ->Components`
+- `func container(color="#FFFFFF") ->Components`
+- `func Components.append_entry(self:Components,entry:string,weight:int) ->bool`
+- `func Components.entries_json(self:Components) ->string`
+- `func Components.append_text(self:Components,entry:string,weight:int,characters:int) ->bool`
+- `func Components.text(self:Components,content:string) ->bool`
+- `func Components.separator(self:Components,spacing=1,divider=true) ->bool`
+- `func Components.link(self:Components,label:string,url:string,emoji="",disabled=false) ->bool`
+- `func Components.premium(self:Components,sku_id:string,disabled=false) ->bool`
+- `func Components.button(self:Components,label:string,custom_id:string,style=1,emoji="",disabled=false) ->bool`
+- `func Components.button(self:Components,label:string,custom_id:string,style:string,emoji="",disabled=false) ->bool`
+- `func Components.section(self:Components,content:string,thumbnail_url:string,description="") ->bool`
+- `func Components.thumbnail(self:Components,url:string,description="") ->bool`
+- `func Components.gallery(self:Components,urls:string_list) ->bool`
+- `func Components.container(self:Components,children:Components,accent=-1,spoiler=false) ->bool`
+- `func Components.payload(self:Components) ->string`
+- `func Components.send(self:Components,channel_id:string) ->bool`
+- `func Components.file(self:Components,filename:string,spoiler=false) ->bool`
+- `func Components.send_files(self:Components,channel_id:string,paths:string_list) ->string`
+- `func interaction_message(content:string,ephemeral=false) ->string`
+- `func Interaction.reply(self:Interaction,content:string,ephemeral=false) ->string`
+- `func Interaction.reply(self:Interaction,embed:Embed,ephemeral=false) ->string`
+- `func Interaction.reply(self:Interaction,batch:Embeds,ephemeral=false) ->string`
+- `func Interaction.reply(self:Interaction,layout:Components,ephemeral=false) ->string`
+- `func Interaction.reply_files(self:Interaction,content:string,paths:string_list,ephemeral=false) ->bool`
+- `func Interaction.reply_files(self:Interaction,embed:Embed,paths:string_list,ephemeral=false) ->bool`
+- `func Interaction.reply_files(self:Interaction,batch:Embeds,paths:string_list,ephemeral=false) ->bool`
+- `func Interaction.reply_files(self:Interaction,layout:Components,paths:string_list,ephemeral=false) ->bool`
+- `func Interaction.defer_http(self:Interaction,request:web.Request,event:string,ephemeral=true) ->bool`
+- `func Interaction.defer_http_task(self:Interaction,request:web.Request,event:string,ephemeral=true) ->int`
+- `func Interaction.defer_http_update(self:Interaction,request:web.Request,event:string) ->int`
+- `func cancel_http(receipt:int) ->bool`
+- `func GatewayEvent.http_response(self:GatewayEvent) ->web.Response`
+- `func GatewayEvent.http_receipt(self:GatewayEvent) ->int`
+- `func GatewayEvent.complete_http(self:GatewayEvent,message:string) ->bool`
+- `func GatewayEvent.complete_http(self:GatewayEvent,embed:Embed) ->bool`
+- `func GatewayEvent.complete_http(self:GatewayEvent,batch:Embeds) ->bool`
+- `func GatewayEvent.complete_http(self:GatewayEvent,layout:Components) ->bool`
+- `func GatewayEvent.queue_http(self:GatewayEvent,message:string) ->bool`
+- `func GatewayEvent.queue_http(self:GatewayEvent,embed:Embed) ->bool`
+- `func GatewayEvent.queue_http(self:GatewayEvent,layout:Components) ->bool`
+- `func GatewayEvent.http_delivered(self:GatewayEvent) ->bool`
+- `func Interaction.defer(self:Interaction,ephemeral=false) ->string`
+- `func Interaction.ack(self:Interaction) ->string`
+- `func Interaction.reply_components(self:Interaction,layout:Components,ephemeral=false) ->string`
+- `func Interaction.update_components(self:Interaction,layout:Components) ->string`
+- `func interaction_option(data:string,name:string,focused=false) ->string`
+- `func Interaction.option(self:Interaction,name:string) ->string`
+- `func first_command_option(data:string) ->string`
+- `func Interaction.command_group(self:Interaction) ->string`
+- `func Interaction.subcommand(self:Interaction) ->string`
+- `func Interaction.focused(self:Interaction) ->string`
+- `func ignore_interaction(context:Interaction) ->string`
+- `func empty_interactions() ->list[func(Interaction)->string]`
+- `func interaction_selector(event:string) ->string`
+- `func interaction_key_end(key:string) ->int`
+- `func interaction_matches(key:string,selector:string) ->bool`
+- `func interaction_context(payload:string,key:string) ->Interaction`
+- `func dispatch_interaction(event:string,key:string,handler:func(Interaction)->string) ->string`
+- `func deliver_interaction(event:string,key:string,handler:func(Interaction)->string,policy="") ->bool`
+- `func slash_name(name:string) ->bool`
+- `func Bot.bind_interaction(self:Bot,key:string,handler:func(Interaction)->string,definition="",guild_id="") ->bool`
+- `func permissions_bitset_valid(value:string) ->bool`
+- `func permission_index(name:string) ->int`
+- `func Interaction.can(self:Interaction,permission:string) ->bool`
+- `func Interaction.bot_can(self:Interaction,permission:string) ->bool`
+- `func command_permission_payload(default_permissions:string) ->string`
+- `func Bot.permission(self:Bot,name:string,permission:string,target_option="",guild_id="") ->bool`
+- `func Bot.cooldown(self:Bot,name:string,seconds:int,scope="user",message="",guild_id="") ->bool`
+- `func Bot.restrict(self:Bot,name:string,scope:string,id:string,guild_id="") ->bool`
+- `func Interaction.has_role(self:Interaction,id:string) ->bool`
+- `func Bot.persist_cooldowns(self:Bot,path:string) ->bool`
+- `func Interaction.can_moderate(self:Interaction,target:string,permission:string) ->bool`
+- `func cooldown_bucket(command:string,scope:string,subject="",guild_id="") ->CooldownBucket`
+- `func CooldownBucket.remaining(self:CooldownBucket) ->int`
+- `func CooldownBucket.reset(self:CooldownBucket) ->bool`
+- `func Interaction.cooldown_remaining(self:Interaction) ->int`
+- `func Interaction.reset_cooldown(self:Interaction) ->bool`
+- `func Bot.slash(self:Bot,name:string,description:string,handler:func(Interaction)->string,guild_id="",default_permissions="") ->bool`
+- `func Bot.slash_with_options(self:Bot,name:string,description:string,handler:func(Interaction)->string,options:SlashOptions,guild_id="",default_permissions="") ->bool`
+- `func Bot.user_menu(self:Bot,name:string,handler:func(Interaction)->string,guild_id="",default_permissions="") ->bool`
+- `func Bot.message_menu(self:Bot,name:string,handler:func(Interaction)->string,guild_id="",default_permissions="") ->bool`
+- `func Interaction.target_id(self:Interaction) ->string`
+- `func Interaction.target(self:Interaction) ->string`
+- `func Interaction.target_username(self:Interaction) ->string`
+- `func Interaction.target_content(self:Interaction) ->string`
+- `func Bot.on_button(self:Bot,id:string,handler:func(Interaction)->string) ->bool`
+- `func Bot.on_select(self:Bot,id:string,handler:func(Interaction)->string) ->bool`
+- `func Bot.on_modal(self:Bot,id:string,handler:func(Interaction)->string) ->bool`
+- `func Bot.on_autocomplete(self:Bot,name:string,handler:func(Interaction)->string,guild_id="") ->bool`
+- `func Bot.preview_interaction(self:Bot,event:string) ->string`
+- `func slash_is_current(remote:string,definition:string) ->bool`
+- `func sync_slash_commands(specs:string_list,guilds:string_list) ->bool`
+- `func Interaction.option_text(self:Interaction,name:string) ->string`
+- `func Interaction.values(self:Interaction) ->string_list`
+- `func interaction_values(values:string) ->string_list`
+- `func modal_field_value(node:string,id:string,property:string,depth:int) ->string`
+- `func Interaction.field(self:Interaction,id:string) ->string`
+- `func modal(id:string,title:string) ->Modal`
+- `func Modal.add_label(self:Modal,id:string,label:string,component:string,description="") ->bool`
+- `func Modal.text(self:Modal,id:string,label:string,style=1,required=true,min_length=0,max_length=4000,placeholder="",value="",description="") ->bool`
+- `func Modal.payload(self:Modal) ->string`
+- `func Interaction.open_modal(self:Interaction,form:Modal) ->string`
+- `func select(id:string,kind="string",minimum=1,maximum=1) ->Select`
+- `func Select.placeholder(self:Select,value:string) ->bool`
+- `func Select.option(self:Select,label:string,value:string,description="",selected=false,emoji="") ->bool`
+- `func Select.disable(self:Select,disabled=true) ->bool`
+- `func Select.default_id(self:Select,id:string,kind:string) ->bool`
+- `func Select.channels(self:Select,kinds:ints) ->bool`
+- `func Select.payload(self:Select) ->string`
+- `func Components.select(self:Components,menu:Select) ->bool`
+- `func Modal.select(self:Modal,label:string,menu:Select,required=true,description="") ->bool`
+- `func Modal.help_text(self:Modal,content:string) ->bool`
+- `func Embed.author(self:Embed,name:string,url="",icon_url="") ->bool`
+- `func timestamp_valid(value:string) ->bool`
+- `func Embed.timestamp(self:Embed,value:string) ->bool`
+- `func embeds() ->Embeds`
+- `func Embeds.add(self:Embeds,embed:Embed) ->bool`
+- `func Embeds.payload(self:Embeds) ->string`
+- `func Embeds.send(self:Embeds,channel_id:string) ->bool`
+- `func Embeds.send_files(self:Embeds,channel_id:string,paths:string_list) ->string`
+- `func Interaction.reply_embeds(self:Interaction,batch:Embeds,ephemeral=false) ->string`
+- `func slash_options() ->SlashOptions`
+- `func SlashOptions.add(self:SlashOptions,name:string,description:string,kind="string",required=false,autocomplete=false) ->bool`
+- `func SlashOptions.subcommand(self:SlashOptions,name:string,description:string,options:SlashOptions) ->bool`
+- `func SlashOptions.group(self:SlashOptions,name:string,description:string,subcommands:SlashOptions) ->bool`
+- `func SlashOptions.choose(self:SlashOptions,name:string,description:string,choices:CommandChoices,required=false) ->bool`
+- `func SlashOptions.payload(self:SlashOptions) ->string`
+- `func command_choices() ->CommandChoices`
+- `func CommandChoices.add(self:CommandChoices,label:string,value:string) ->bool`
+- `func CommandChoices.integer(self:CommandChoices,label:string,value:int) ->bool`
+- `func CommandChoices.number(self:CommandChoices,label:string,value:string) ->bool`
+- `func slash_number_signature(value:string) ->string`
+- `func CommandChoices.payload(self:CommandChoices) ->string`
+- `func Interaction.autocomplete(self:Interaction,choices:CommandChoices) ->string`
+- `func slash_choice_signature(choices:string) ->string`
+- `func slash_option_signature(options:string,depth=0) ->string`
+- `func Interaction.field_data(self:Interaction,id:string) ->string`
+- `func Interaction.has_field(self:Interaction,id:string) ->bool`
+- `func Interaction.field_values(self:Interaction,id:string) ->string_list`
+- `func Interaction.field_attachment(self:Interaction,id:string,index=0) ->UploadedFile`
+- `func Modal.file(self:Modal,id:string,label:string,minimum=1,maximum=1,required=true,description="") ->bool`
+- `func Modal.file(self:Modal,id:string,label:string,types:string_list,minimum=1,maximum=1,required=true,description="") ->bool`
+- `func file_types_payload(types:string_list) ->string`
+- `func emoji_payload(emoji:string) ->string`
+- `func button_row() ->Buttons`
+- `func Buttons.button(self:Buttons,label:string,id:string,style=1,disabled=false,emoji="") ->bool`
+- `func button_style(name:string) ->int`
+- `func Buttons.button(self:Buttons,label:string,id:string,style:string,disabled=false,emoji="") ->bool`
+- `func Buttons.link(self:Buttons,label:string,url:string,disabled=false,emoji="") ->bool`
+- `func Buttons.premium(self:Buttons,sku_id:string,disabled=false) ->bool`
+- `func Buttons.disable(self:Buttons,id:string,disabled=true) ->bool`
+- `func Components.row(self:Components,buttons:Buttons) ->bool`
+- `func Modal.choice_group(self:Modal,label:string,menu:Select,radio:bool,required:bool,description="") ->bool`
+- `func Modal.radio(self:Modal,label:string,menu:Select,required=true,description="") ->bool`
+- `func Modal.checkbox_group(self:Modal,label:string,menu:Select,required=true,description="") ->bool`
+- `func Modal.checkbox(self:Modal,id:string,label:string,checked=false,description="") ->bool`
+- `func Interaction.checked(self:Interaction,id:string) ->bool`
+- `func Interaction.respond(self:Interaction,body:string) ->bool`
+- `func Interaction.edit_response(self:Interaction,body:string) ->bool`
+- `func Interaction.edit_reply(self:Interaction,content:string) ->bool`
+- `func Interaction.followup(self:Interaction,content:string,ephemeral=false) ->string`
+- `func Interaction.edit_followup_payload(self:Interaction,message_id:string,body:string) ->bool`
+- `func Interaction.edit_followup(self:Interaction,message_id:string,content:string) ->bool`
+- `func Interaction.delete_followup(self:Interaction,message_id:string) ->bool`
+- `func guild(id:string) ->Guild`
+- `func Guild.member(self:Guild,id:string) ->Member`
+- `func Guild.channels(self:Guild) ->string`
+- `func Guild.create_channel(self:Guild,name:string,kind="text",parent_id="",topic="") ->string`
+- `func Guild.audit(self:Guild,limit=25,before="",action=0) ->string`
+- `func Guild.roles(self:Guild) ->string`
+- `func Guild.move_role(self:Guild,role_id:string,position:int) ->bool`
+- `func Guild.role_ref(self:Guild,id:string) ->Role`
+- `func role_payload(name:string,permissions:string,color:string) ->string`
+- `func Guild.create_role(self:Guild,name:string,permissions="0",color="") ->string`
+- `func Role.id(self:Role) ->string`
+- `func Role.read(self:Role) ->string`
+- `func Role.permissions(self:Role) ->string`
+- `func Role.edit(self:Role,name="",permissions="",color="") ->bool`
+- `func Role.delete(self:Role) ->bool`
+- `func Member.id(self:Member) ->string`
+- `func Member.read(self:Member) ->string`
+- `func Member.kick(self:Member) ->bool`
+- `func Member.ban(self:Member,delete_message_seconds=0) ->bool`
+- `func Member.unban(self:Member) ->bool`
+- `func Member.nickname(self:Member,value:string) ->bool`
+- `func Member.timeout(self:Member,until="") ->bool`
+- `func Member.role(self:Member,role_id:string,enabled=true) ->bool`
+- `func post_message(channel_id:string,content:string) ->string`
+- `func Member.dm(self:Member,content:string) ->string`
+- `func channel_ref(id:string) ->Channel`
+- `func Channel.id(self:Channel) ->string`
+- `func Channel.read(self:Channel) ->string`
+- `func Channel.rename(self:Channel,name:string) ->bool`
+- `func Channel.topic(self:Channel,topic:string) ->bool`
+- `func Channel.move(self:Channel,parent_id="") ->bool`
+- `func Channel.delete(self:Channel) ->bool`
+- `func Channel.lock(self:Channel) ->bool`
+- `func Channel.unlock(self:Channel) ->bool`
+- `func Channel.overwrite(self:Channel,id:string,allow="0",deny="0",kind="role") ->bool`
+- `func Channel.clear_overwrite(self:Channel,id:string) ->bool`
+- `func Guild.move_channel(self:Guild,channel_id:string,position:int) ->bool`
+- `func Guild.private_channel(self:Guild,name:string,user_id:string,parent_id="") ->string`
+- `func webhook_ref(id:string,credential="") ->Webhook`
+- `func Webhook.id(self:Webhook) ->string`
+- `func Channel.create_webhook(self:Channel,name:string) ->Webhook`
+- `func Webhook.read(self:Webhook) ->WebhookInfo`
+- `func Webhook.edit(self:Webhook,name:string,channel_id="") ->bool`
+- `func Webhook.delete(self:Webhook) ->bool`
+- `func Webhook.send(self:Webhook,content:string) ->string`
+- `func Webhook.send(self:Webhook,embed:Embed) ->string`
+- `func Webhook.send(self:Webhook,batch:Embeds) ->string`
+- `func Webhook.send(self:Webhook,layout:Components) ->string`
+- `func Webhook.send_files(self:Webhook,layout:Components,paths:string_list) ->string`
+- `func Webhook.send_files(self:Webhook,embed:Embed,paths:string_list) ->string`
+- `func Webhook.send_files(self:Webhook,content:string,paths:string_list) ->string`
+- `func Channel.invite(self:Channel,max_age=86400,max_uses=0,temporary=false,unique=true) ->string`
+- `func Channel.invites(self:Channel) ->string`
+- `func Guild.invites(self:Guild) ->string`
+- `func invite_path(code:string) ->string`
+- `func invite_info(code:string,counts=false) ->string`
+- `func revoke_invite(code:string) ->bool`
+- `func archive_minutes(duration:string) ->int`
+- `func Channel.thread(self:Channel,name:string,archive="day",private=false) ->string`
+- `func Channel.thread_from(self:Channel,message_id:string,name:string,archive="day") ->string`
+- `func Channel.archive(self:Channel,enabled=true) ->bool`
+- `func Channel.lock_thread(self:Channel,enabled=true) ->bool`
+- `func Channel.thread_member(self:Channel,user_id="@me",enabled=true) ->bool`
+- `func Channel.post(self:Channel,title:string,content:string,archive="day") ->string`
+- `func Channel.post(self:Channel,title:string,content:string,tags:string_list,archive="day") ->string`
+- `func Channel.apply_tags(self:Channel,tags:string_list) ->bool`
+- `func forum_tags() ->ForumTags`
+- `func ForumTags.tag(self:ForumTags,name:string,id="",moderated=false,emoji="") ->bool`
+- `func ForumTags.payload(self:ForumTags) ->string`
+- `func Channel.set_forum_tags(self:Channel,tags:ForumTags) ->bool`
+- `func Channel.slowmode(self:Channel,seconds:int) ->bool`
+- `func Channel.delete_message(self:Channel,message_id:string) ->bool`
+- `func Channel.edit_message(self:Channel,message_id:string,content:string) ->bool`
+- `func Channel.edit_components(self:Channel,message_id:string,layout:Components) ->bool`
+- `func Channel.purge(self:Channel,message_ids:string_list) ->bool`
+- `func Channel.pin(self:Channel,message_id:string,pinned=true) ->bool`
+- `func Channel.react(self:Channel,message_id:string,emoji:string,enabled=true) ->bool`
+- `func Interaction.author(self:Interaction) ->User`
+- `func Interaction.user(self:Interaction,name:string) ->User?`
+- `func Interaction.guild(self:Interaction) ->Guild?`
+- `func Interaction.channel(self:Interaction) ->Channel?`
+- `func Interaction.member(self:Interaction) ->Member?`
+- `func Interaction.message(self:Interaction) ->Message?`
+- `func Message.content(self:Message) ->string`
+- `func Interaction.text_option(self:Interaction,name:string) ->string?`
+- `func Interaction.bool_option(self:Interaction,name:string) ->bool?`
+- `func Bot.command(self:Bot,name:string,description:string,handler:func(Interaction)->string,guild_id="",default_permissions="") ->Command`
+- `func Command.option(self:Command,name:string,description:string,kind="string",required=false,autocomplete=false) ->Command`
+
 ## 8. Standard library index / Índice de bibliotecas
 
-The following counts are unique functions and methods, not overload counts. The reference includes every current entry, its documented signatures, bilingual description and catalog example. Example-specific native requirements, input and expected output are preserved.
+The following historical v0.31 compatibility counts are unique functions and methods, not overload counts. For current native signatures use the supplement before this index. The compatibility reference preserves bilingual descriptions and catalog examples. Example-specific native requirements, input and expected output are preserved.
 
 | Library | Functions | Methods | Signature variants |
 | --- | ---: | ---: | ---: |
@@ -521,7 +1397,7 @@ The following counts are unique functions and methods, not overload counts. The 
 | `tripol.vector` | 7 | 0 | 7 |
 | `tripol.web` | 18 | 45 | 69 |
 
-## 9. Complete API reference / Referencia completa de API
+## 9. Compatibility API reference (v0.31) / Referencia de compatibilidad (v0.31)
 
 ### tripol.arrays — 50 functions, 0 methods
 
