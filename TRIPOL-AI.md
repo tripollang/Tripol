@@ -358,7 +358,17 @@ tripol-net-run.exe .\\bot.exe
 
 On Linux build for `--target linux` and run `tripol-net-run ./bot`. Set the token in the environment first, through a trusted local mechanism.
 
-### Typed user information / Información tipada del usuario (R4)
+### 0.33.1 stability patch (development) / Parche de estabilidad (en desarrollo)
+
+Use the patched compiler, stdlib and native launcher together. `discord.ping()` returns measured Gateway heartbeat ACK round-trip milliseconds, or -1 before the first ACK on the current connection. `bot.start(secret)` and a prior `discord.login(secret)` are accepted, but using DISCORD_TOKEN in the process environment is recommended. Never commit the token or share a binary containing it. Command registration and routing failures are reported without revealing the token. The published release remains 0.33.0.
+
+Usa juntos el compilador, biblioteca estándar y lanzador de la candidata 0.33.1. `discord.ping()` devuelve los milisegundos reales del Heartbeat ACK o -1 si todavía no hay una medición. Se acepta el token explícito al iniciar, pero la variable de entorno sigue recomendada. No publiques el token ni el binario que lo contiene. El registro y el enrutamiento de slash tienen diagnósticos sin exponer el token.
+
+[Ping and Components V2 example / Ejemplo ping y Components V2](https://github.com/tripollang/Tripol/blob/main/examples/discord_ping_r4.tri)
+
+For locale-aware user dates, with version 0.33.1 use `discord.timestamp(user.created_at)` and `discord.timestamp(user.joined_at ?? "")` (empty means unavailable). Style "F" displays a full date and "R" relative time. The raw ISO fields remain compatible. / Para fechas localizadas usa timestamp; conserva los campos ISO originales.
+
+### Typed user information / Información tipada del usuario (R4, 0.33.0 compatibility)
 
 ```tripol
 import tripol.discord
@@ -992,9 +1002,9 @@ These published signature lists supersede older entries for the expanded modules
 - `func WebSocket.close(self:WebSocket,code=1000) ->bool`
 - `func WebSocket.receive(self:WebSocket,timeout=5000) ->WebSocketMessage`
 
-### DISCORD-R4 — 337 signature lines
+### DISCORD-R4 — 339 signature lines
 
-[Examples and limits / Ejemplos y límites](https://github.com/tripollang/Tripol/blob/v0.33.0/docs/discord-r4.md)
+[Examples and limits / Ejemplos y límites](https://github.com/tripollang/Tripol/blob/main/docs/discord-r4.md)
 
 - `func gateway() ->string`
 - `func api_host() ->string`
@@ -1046,6 +1056,7 @@ These published signature lists supersede older entries for the expanded modules
 - `func Bot.on_message(self:Bot,handler:func(Message)->string) ->bool`
 - `func Bot.preview_event(self:Bot,event:string) ->string`
 - `func Bot.start(self:Bot) ->int`
+- `func Bot.start(self:Bot,secret:string) ->int`
 - `func Bot.start_with_events(self:Bot,registry:GatewayEvents) ->int`
 - `func GatewayEvent.field(self:GatewayEvent,name:string) ->string`
 - `func ignore_gateway_event(event:GatewayEvent) ->bool`
@@ -1195,6 +1206,7 @@ These published signature lists supersede older entries for the expanded modules
 - `func Modal.help_text(self:Modal,content:string) ->bool`
 - `func Embed.author(self:Embed,name:string,url="",icon_url="") ->bool`
 - `func timestamp_valid(value:string) ->bool`
+- `func timestamp(value:string,style="F") ->string`
 - `func Embed.timestamp(self:Embed,value:string) ->bool`
 - `func embeds() ->Embeds`
 - `func Embeds.add(self:Embeds,embed:Embed) ->bool`
