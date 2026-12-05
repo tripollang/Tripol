@@ -239,6 +239,13 @@ channel=context.channel()
 assert (channel?.name ?? "")=="General"
 current=context.member()
 assert (current?.joined_at ?? "")=="2020-01-02T01:04:05.000000+00:00"
+assert discord.timestamp("2020-01-02T01:04:05.000000+00:00")=="<t:1577927045:F>"
+assert discord.timestamp("2020-01-01T20:04:05.123456-05:00","R")=="<t:1577927045:R>"
+assert discord.timestamp("")==""
+assert discord.timestamp("bad")==""
+assert discord.timestamp("2020-02-30T00:00:00Z")==""
+assert discord.timestamp("2020-01-02T01:04:05+15:00")==""
+assert discord.timestamp("2020-01-02T01:04:05Z","bad")==""
 show bot.preview_interaction({literal({"op":0,"t":"INTERACTION_CREATE","d":dict(base,data=command)})})
 show bot.preview_interaction({literal({"op":0,"t":"INTERACTION_CREATE","d":dict(base,data={"name":"userinfo","type":1})})})
 ''', encoding="utf-8")
@@ -260,7 +267,7 @@ def verify_discord(output):
             assert section["components"][0]["content"].endswith("Desconocido")
             assert section["accessory"]["media"]["url"].endswith(".gif")
         else:
-            assert section["components"][0]["content"].endswith("2020-01-02T01:04:05.000000+00:00")
+            assert section["components"][0]["content"].endswith("<t:1577927045:F>")
             assert "/embed/avatars/" in section["accessory"]["media"]["url"]
 
 

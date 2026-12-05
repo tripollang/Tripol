@@ -14,6 +14,10 @@ A programming language for building native applications, automation tools and mo
 
 </div>
 
+## TRIPOL 0.33.1 — stability patch (development)
+
+The published release remains v0.33.0. The upcoming patch improves Discord Gateway latency, command diagnostics, token startup and localized dates, and fixes the Windows terminal progress worker. See [Discord R4](docs/discord-r4.md).
+
 ## TRIPOL 0.33.0 — SYNTAX R4
 
 SYNTAX R4 adds statically specialized generic functions, lambdas, typed dictionaries, destructuring, and optional access to the self-hosted compiler. The independent Playground supports the portable examples. [SYNTAX R4 guide](docs/syntax-r4.md) · [Discord example](examples/discord_userinfo_r4.tri)

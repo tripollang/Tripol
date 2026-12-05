@@ -375,8 +375,10 @@ func (c *Client) gatewayConnection(ctx context.Context, endpoint string, identif
 			Op   int    `json:"op"`
 			Data *int64 `json:"d"`
 		}{Op: 1, Data: state.sequence})
+		if !awaiting {
+			heartbeatSent = time.Now()
+		}
 		awaiting = true
-		heartbeatSent = time.Now()
 		return sendGateway(connection, ws, body)
 	}
 	for {

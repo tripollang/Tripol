@@ -20,7 +20,9 @@
 namespace {
 std::mutex mutex;
 std::condition_variable wake;
+#ifndef _WIN32
 std::thread worker;
+#endif
 bool active = false, painted = false, colored = true;
 int phase = 1, phases = 4;
 unsigned frame = 0;
@@ -105,6 +107,7 @@ void render() {
     painted = true;
 }
 
+#ifndef _WIN32
 void loop() noexcept {
     try {
         std::unique_lock<std::mutex> lock(mutex);
@@ -114,6 +117,7 @@ void loop() noexcept {
         }
     } catch (...) { /* Presentation must not terminate compilation. */ }
 }
+#endif
 } // namespace
 
 CLI_EXPORT int tripol_cli_stage(const char* message, int current, int total, int color) noexcept {
@@ -129,14 +133,15 @@ CLI_EXPORT int tripol_cli_stage(const char* message, int current, int total, int
             if (!open_terminal()) return 0;
             active = true;
             frame = 0;
+            // Windows DLL teardown cannot safely join a worker under the loader lock.
+            // Render at each real stage there, without a background thread.
+#ifndef _WIN32
             try { worker = std::thread(loop); }
             catch (...) {
                 active = false;
-#ifdef _WIN32
-                SetConsoleMode(terminal, original_mode);
-#endif
                 return 0;
             }
+#endif
         }
         render();
         wake.notify_all();
@@ -152,7 +157,9 @@ CLI_EXPORT int tripol_cli_stop() noexcept {
             active = false;
             wake.notify_all();
         }
+#ifndef _WIN32
         if (worker.joinable()) worker.join();
+#endif
         std::lock_guard<std::mutex> lock(mutex);
         clear();
 #ifdef _WIN32

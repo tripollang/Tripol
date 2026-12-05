@@ -11,8 +11,9 @@ func gateway()->string {return web.secure_get("discord.com","/api/v10/gateway")}
 func api_host()->string {return "discord.com"}
 // Native Windows REST helpers; Gateway R4 below.
 func token()->string {
- t=env.get("DISCORD_TOKEN")
- assert len(t)>0 and len(t)<=512,"Set DISCORD_TOKEN in your environment"
+ t=bot_slot_get(0)
+ if t=="" {t=env.get("DISCORD_TOKEN")}
+ assert len(t)>0 and len(t)<=512,"Configure DISCORD_TOKEN or call discord.login with a token"
  return t
 }
 func channel_path(channel:string)->string {
@@ -85,7 +86,11 @@ func login(secret:string)->bool {
 }
 func login_env()->bool {
  ok=false
- scratch {ok=login(token())}
+ scratch {
+  secret=env.get("DISCORD_TOKEN")
+  assert len(secret)>0,"Set DISCORD_TOKEN or call discord.login(secret) before starting"
+  ok=login(secret)
+ }
  return ok
 }
 func channel(id:string)->bool {
@@ -237,7 +242,10 @@ func connected()->bool {
 // Last heartbeat round trip in ms; -1 until the first ACK.
 func ping()->int {
  result=-1
- scratch {result=errors.int_or(bot_slot_get(37),-1)}
+ scratch {
+  if connected() and gw_host_available() {result=errors.int_or(http_exchange("gw_ping","0"),-1)}
+  else {result=errors.int_or(bot_slot_get(37),-1)}
+ }
  return result
 }
 func identify_payload(intents=33281)->string {
@@ -359,14 +367,14 @@ func GatewayEvents.__run(self:GatewayEvents,handler:func(Message)->string,intent
  if gw_host_available() {
   started=false
   scratch {started=gw_host_start(identify_payload(intents))=="1"}
-  assert started,"Unable to start Discord Gateway"
+  assert started,"Unable to start Discord Gateway (see launcher diagnostics)"
   bot_slot_set(37,"");bot_slot_set(38,"")
   show "TRIPOL Discord Gateway connecting..."
   done=false;greeted=false
   while not done {
    scratch {
     event=gw_host_poll()
-    if event=="!" {done=true}
+    if event=="!" {done=true;show "TRIPOL Discord Gateway closed. See launcher diagnostics."}
     else if len(event)>0 {
      envelope=__gateway_fields(event)
      kind=envelope.raw(1)
@@ -388,15 +396,18 @@ func GatewayEvents.__run(self:GatewayEvents,handler:func(Message)->string,intent
      } else if kind=="\"INTERACTION_CREATE\"" and keys.size()>0 and envelope.raw(0)=="0" {
       fields=__interaction_fields(envelope.raw(3))
       selector=__interaction_selector(fields)
+      matched=false
       for i in range(keys.size()) {
        key=keys.get(i)
        if interaction_matches(key,selector) {
+        matched=true
         policy=""
         if i<policies.size() {policy=policies.get(i)}
-        __deliver_interaction(fields,key,handlers.get(i),policy)
+        if not __deliver_interaction(fields,key,handlers.get(i),policy) {show "TRIPOL Discord: interaction response failed for "+key}
         break
        }
       }
+      if not matched and fields.raw(0)=="2" {show "TRIPOL Discord: no matching command route (check command name and registration scope): "+selector}
      }
      if has_prefix(kind,"\"TRIPOL_HTTP:tr-await-") {discord_await_delivery(event)}
      for i in range(events.size()) {
@@ -410,7 +421,7 @@ func GatewayEvents.__run(self:GatewayEvents,handler:func(Message)->string,intent
    }
   }
   gw_host_stop()
-  bot_slot_set(38,"")
+  bot_slot_set(37,"");bot_slot_set(38,"")
   return 1
  }
  assert gw_open(),"Gateway TLS/WebSocket open failed"
@@ -451,15 +462,18 @@ func GatewayEvents.__run(self:GatewayEvents,handler:func(Message)->string,intent
      } else if ready and kind=="\"INTERACTION_CREATE\"" and keys.size()>0 {
       fields=__interaction_fields(envelope.raw(3))
       selector=__interaction_selector(fields)
+      matched=false
       for i in range(keys.size()) {
        key=keys.get(i)
        if interaction_matches(key,selector) {
+        matched=true
         policy=""
         if i<policies.size() {policy=policies.get(i)}
-        __deliver_interaction(fields,key,handlers.get(i),policy)
+        if not __deliver_interaction(fields,key,handlers.get(i),policy) {show "TRIPOL Discord: interaction response failed for "+key}
         break
        }
       }
+      if not matched and fields.raw(0)=="2" {show "TRIPOL Discord: no matching command route (check command name and registration scope): "+selector}
      }
      if ready {
       for i in range(events.size()) {
@@ -489,7 +503,7 @@ func GatewayEvents.__run(self:GatewayEvents,handler:func(Message)->string,intent
    }
   }
  }
- gw_close();bot_slot_set(38,"")
+ gw_close();bot_slot_set(37,"");bot_slot_set(38,"")
  return 1
 }
 
@@ -578,12 +592,22 @@ func Bot.start(self:Bot)->int {
  return self.start_with_events(events())
 }
 
+// The explicit token is optional; environment configuration remains supported.
+func Bot.start(self:Bot,secret:string)->int {
+ assert login(secret),"Could not configure Discord bot token"
+ return self.start()
+}
+
 func Bot.start_with_events(self:Bot,registry:GatewayEvents)->int {
  names=self.command_names
  replies=self.responses
  assert names.size()==replies.size() and names.size()<=16,"Invalid Discord command table"
- reset()
- login_env()
+ scratch {
+  secret=bot_slot_get(0)
+  reset()
+  if secret=="" {assert login_env(),"Could not load Discord bot token"}
+  else {assert login(secret),"Could not configure Discord bot token"}
+ }
  let prefix=self.prefix_text
  status(self.presence)
  activity(self.activity_text)
@@ -605,7 +629,7 @@ func Bot.start_with_events(self:Bot,registry:GatewayEvents)->int {
   policies.add(policy)
  }
  // Registering a text command explicitly requests guild message content.
- sync_slash_commands(self.slash_definitions,self.slash_guilds)
+ assert sync_slash_commands(self.slash_definitions,self.slash_guilds),"Discord slash registration failed (see launcher diagnostics)"
  intents=registry.intent_mask()
  if names.size()>0 or self.handles_messages {intents=bits.set(bits.set(intents,9),15)}
  return registry.__run(self.message_handler,intents,self.interaction_keys,self.interaction_handlers,policies)
@@ -2089,6 +2113,7 @@ func slash_is_current(remote:string,definition:string)->bool {
 
 func sync_slash_commands(specs:string_list,guilds:string_list)->bool {
  if specs.size()==0 {return true}
+ ok=true
  scratch {
   secret=bot_slot_get(0)
   app=""
@@ -2115,7 +2140,13 @@ func sync_slash_commands(specs:string_list,guilds:string_list)->bool {
         policy=find_bytes(spec,",\"__tripol_policy\":")
         definition=spec
         if policy>=0 {definition=slice(definition,0,policy)+"}"}
-        if not slash_is_current(current,definition) {discord_request(scope,secret,definition)}
+        if not slash_is_current(current,definition) {
+         registered=discord_request(scope,secret,definition)
+         if event_id(json.get_raw_large(registered,"id"))=="" {
+          show "TRIPOL Discord: could not register command "+json.unquote(json.get_raw_large(definition,"name"))
+          ok=false
+         }
+        }
        }
       }
      }
@@ -2123,7 +2154,7 @@ func sync_slash_commands(specs:string_list,guilds:string_list)->bool {
    }
   }
  }
- return true
+ return ok
 }
 
 func Interaction.option_text(self:Interaction,name:string)->string {
@@ -2406,6 +2437,24 @@ func timestamp_valid(value:string)->bool {
  if (zone!=43 and zone!=45) or at+6!=n or byte_at(value,at+3)!=58 {return false}
  if not json.digit(byte_at(value,at+1)) or not json.digit(byte_at(value,at+2)) or not json.digit(byte_at(value,at+4)) or not json.digit(byte_at(value,at+5)) {return false}
  return errors.int_or(slice(value,at+1,at+3),99)<=23 and errors.int_or(slice(value,at+4,n),99)<=59
+}
+
+// Convert a Discord ISO date (including fractional seconds) to localized markup.
+func timestamp(value:string,style="F")->string {
+ if style!="t" and style!="T" and style!="d" and style!="D" and style!="f" and style!="F" and style!="R" {return ""}
+ if not timestamp_valid(value) {return ""}
+ at=19
+ if byte_at(value,at)==46 {
+  at+=1
+  while at<len(value) and json.digit(byte_at(value,at)) {at+=1}
+ }
+ zone=slice(value,at,len(value))
+ if zone!="Z" {
+  offset=errors.int_or(slice(zone,1,3),99)*60+errors.int_or(slice(zone,4,6),99)
+  if offset>840 {return ""}
+ }
+ date=datetime.parse(slice(value,0,19)+zone)
+ return "<t:"+text(date.to_unix())+":"+style+">"
 }
 
 func Embed.timestamp(self:Embed,value:string)->bool {

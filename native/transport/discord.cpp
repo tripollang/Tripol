@@ -34,7 +34,7 @@ using namespace std::chrono_literals;
 
 constexpr size_t frame_limit = 65535;
 constexpr size_t continuation_state_limit = 65000;
-constexpr auto user_agent = "DiscordBot (https://github.com/tripollang/Tripol, 0.33.0)";
+constexpr auto user_agent = "DiscordBot (https://github.com/tripollang/Tripol, 0.33.1)";
 constexpr std::string_view api_prefix = "/api/v10/";
 
 struct Failure : std::runtime_error {
@@ -833,6 +833,8 @@ public:
         worker.join();
     }
 
+    int64_t ping() const { return heartbeat_ms.load(); }
+
     Event poll(std::chrono::milliseconds wait) {
         std::unique_lock guard(mutex);
         changed.wait_for(guard, wait, [&] { return finished || !events.empty(); });
@@ -848,6 +850,7 @@ private:
     std::atomic<bool> stopping{false};
     std::mutex mutex;
     std::condition_variable changed;
+    std::atomic<int64_t> heartbeat_ms{-1};
     std::deque<Event> events;
     bool finished = false;
     Session session;
@@ -883,12 +886,13 @@ private:
         if (!socket.connect()) return;
         WireMessage wire;
         auto deadline = Clock::now() + 15s;
-        Clock::time_point next_beat{};
+        Clock::time_point next_beat{}, heartbeat_sent{};
         std::chrono::milliseconds interval{};
         bool awaiting = false, ready = false;
         const auto resumable = session.resumable();
         const auto beat = [&] {
             Json number = session.sequence ? Json(*session.sequence) : Json(nullptr);
+            if (!awaiting) heartbeat_sent = Clock::now();
             socket.send(Json{{"op", 1}, {"d", number}}.dump());
             awaiting = true;
         };
@@ -935,7 +939,12 @@ private:
                 continue;
             }
             if (*op == 1) beat();
-            else if (*op == 11) awaiting = false;
+            else if (*op == 11) {
+                if (awaiting) {
+                    heartbeat_ms = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - heartbeat_sent).count();
+                    awaiting = false;
+                }
+            }
             else if (*op == 7) return;
             else if (*op == 9) {
                 if (message.at("d") != true) session = {};
@@ -976,6 +985,7 @@ private:
             }
             if (stopping) return;
             auto endpoint = session.resumable() ? session.endpoint : discover();
+            heartbeat_ms = -1;
             if (!endpoint.empty()) {
                 try {
                     connect(endpoint);
@@ -986,6 +996,7 @@ private:
                     if (starts(message, "Discord Gateway rejected") || starts(message, "Invalid Discord Gateway endpoint")) throw;
                 }
             }
+            heartbeat_ms = -1;
             if (Clock::now() - begin >= 1min && session.resumable()) failures = 0;
         }
         if (!stopping) throw Failure("Discord Gateway reconnect budget exhausted");
@@ -999,6 +1010,7 @@ private:
         } catch (const std::exception&) {
             if (!stopping) std::fputs("tripol-net-run: Discord Gateway failed\n", stderr);
         }
+        heartbeat_ms = -1;
         std::lock_guard guard(mutex);
         finished = true;
         changed.notify_all();
@@ -1059,6 +1071,7 @@ struct DiscordService::State {
     }
 
     std::string continuation(std::string_view action, std::string_view payload) {
+        if (action == "gw_ping") return gateway ? std::to_string(gateway->ping()) : "-1";
         if (!gateway) return "0";
         prune();
         if (action == "cancelcb") {

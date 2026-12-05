@@ -10,8 +10,12 @@ func userinfo(ctx) {
     panel.separator()
     panel.text(f"**Usuario:** {user.name}")
     panel.text(f"**ID:** {user.id}")
-    panel.text(f"**Cuenta creada:** {user.created_at}")
-    panel.text(f"**Se unió:** {user.joined_at ?? "Desconocido"}")
+    created = discord.timestamp(user.created_at)
+    joined = discord.timestamp(user.joined_at ?? "")
+    if created == "" { created = "Desconocido" }
+    if joined == "" { joined = "Desconocido" }
+    panel.text(f"**Cuenta creada:** {created}")
+    panel.text(f"**Se unió:** {joined}")
     panel.thumbnail(user.avatar)
     panel.separator()
     panel.text("-# Powered by TRIPOL")

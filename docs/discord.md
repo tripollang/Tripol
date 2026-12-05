@@ -1,4 +1,4 @@
-# Discord — TRIPOL 0.28 development
+# Discord — TRIPOL SYNTAX R4
 
 Para la v0.31 en desarrollo, `tripol-net-run` ejecuta Gateway WSS, REST, interacciones, webhooks, archivos y continuaciones HTTP explícitas con las APIs documentadas. La prueba local simula una pausa en el consumo, Resume, un 429 y una interacción que difiere la respuesta y la edita al terminar una petición HTTP.
 
@@ -8,6 +8,10 @@ También ejecuta cooldowns persistentes y verificaciones de jerarquía de modera
 
 The launcher also executes persistent cooldowns and moderation hierarchy checks and restores channel permissions saved by that process. The self-hosted compiler generates automatic continuations for chained awaits of `http.get`, `https.get` or configured `.send()`. The reference compiler retains the `build --external-transport` option. Live validation requires an authorized application. [Validación / Live validation](discord-validation.md)
 
+
+## 0.33.1 — Stability patch (development) / Parche de estabilidad (en desarrollo)
+
+Consulta [Discord R4](discord-r4.md) para latencia real, arranque con token explícito y fechas localizadas. La descarga pública sigue en 0.33.0. / See the R4 reference for measured latency, explicit-token startup and localized dates. The public release remains 0.33.0.
 
 ## syntax bots / Bots con syntax
 

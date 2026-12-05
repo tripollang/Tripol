@@ -1,4 +1,13 @@
-# TRIPOL v0.33.0
+# TRIPOL v0.33.1 (development)
+
+## 0.33.1 — Stability patch (development)
+
+- Expose measured hosted Gateway heartbeat round-trip latency to `discord.ping()` in both launchers; retain -1 until an acknowledgement and invalidate it on reconnect.
+- Check REST command registration results and report unmatched slash routes or failed interaction responses. Preserve strict guild scope matching.
+- Honor explicit `discord.login(secret)` and `bot.start(secret)` as well as the environment-token startup; report Gateway termination.
+- Add `discord.timestamp(iso, style)` for locale-aware date displays without changing raw typed user fields.
+- Render CLI progress by real stages on Windows without a background DLL worker; keep Linux animation.
+- Exercise ping slash and button callbacks with real TLS loopback heartbeats, typed user dates and explicit-token startup.
 
 ## 0.33.0 — SYNTAX R4
 

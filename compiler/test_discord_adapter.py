@@ -228,6 +228,7 @@ show "Discord library verified"
         (11, [b'/api/v10/guilds/321/members/45', token, b''], b'{}'),
     ]
     run_bridge(binary, cases, ["TRIPOL Discord Gateway connecting...",
-               "TRIPOL Discord Gateway READY - Ctrl+C to stop.", "Discord library verified"],
+               "TRIPOL Discord Gateway READY - Ctrl+C to stop.",
+               "TRIPOL Discord Gateway closed. See launcher diagnostics.", "Discord library verified"],
                DISCORD_TOKEN=token.decode())
     return {"library_frames_verified": len(cases), "explicit_http_continuation": True}

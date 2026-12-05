@@ -130,6 +130,11 @@ func Serve(ctx context.Context, client *Client, input io.Reader, output io.Write
 		switch op {
 		case OpHTTP:
 			switch string(args[0]) {
+			case "gw_ping":
+				reply = []byte("-1")
+				if gateway != nil && client.metrics.connected.Load() {
+					reply = []byte(strconv.FormatInt(client.metrics.heartbeatMS.Load(), 10))
+				}
 			case "route":
 				reply = []byte("0")
 				if continuations.attach(&httpService, args[2]) {
@@ -194,7 +199,11 @@ func Serve(ctx context.Context, client *Client, input io.Reader, output io.Write
 				if len(reply) != 0 {
 					callbackDeadline = event.callbackDeadline
 				}
-				if done && err == nil {
+				if done {
+					if err != nil {
+						fmt.Fprintln(diagnostics, err)
+						err = nil
+					}
 					reply = []byte("!")
 				}
 			}

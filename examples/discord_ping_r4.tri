@@ -1,0 +1,24 @@
+import tripol.discord
+
+bot = discord.bot()
+
+func ping_command(ctx) {
+    latency = discord.ping()
+    panel = discord.container("#57F287")
+    panel.text("# 🏓 Pong!")
+    panel.separator()
+    if latency >= 0 {
+        panel.text(f"**Latencia:** {latency} ms")
+    } else {
+        panel.text("**Latencia:** Esperando el primer ACK del Gateway")
+    }
+    panel.separator()
+    panel.button("Actualizar", "check_ping", "primary")
+    panel.text("-# Powered by TRIPOL")
+    return ctx.reply(panel)
+}
+
+bot.on_button("check_ping", ping_command)
+bot.command("ping", "Consulta la latencia real del Gateway", ping_command)
+
+bot.start()

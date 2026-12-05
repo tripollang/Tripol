@@ -1,6 +1,6 @@
 # TRIPOL Setup
 
-Offline Windows x64 Setup for the TRIPOL 0.33.0 native distribution. Previous installers remain available from their respective releases.
+Offline Windows x64 Setup for the TRIPOL 0.33.1 native distribution. Previous installers remain available from their respective releases.
 
 ## Design
 

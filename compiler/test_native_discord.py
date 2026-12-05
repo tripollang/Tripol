@@ -49,7 +49,7 @@ def request(stream):
 
 
 def response(tls, status, value, **headers):
-    reasons = {200: "OK", 201: "Created", 202: "Accepted", 204: "No Content", 429: "Too Many Requests"}
+    reasons = {200: "OK", 201: "Created", 202: "Accepted", 204: "No Content", 403: "Forbidden", 429: "Too Many Requests"}
     payload = json.dumps(value, separators=(",", ":")).encode() if value is not None else b""
     data = f"HTTP/1.1 {status} {reasons[status]}\r\nConnection: close\r\nContent-Length: {len(payload)}\r\n"
     for name, item in headers.items():
@@ -125,12 +125,28 @@ def gateway(tls, stream, headers, state):
         interaction = {"id": "71", "application_id": "72", "token": "token", "type": 2,
                        "data": {"type": 1, "name": "fixture"}}
         if state.get("syntax_r4"):
+            # After Resume but before a new ACK the previous connection's
+            # latency must not be reused.
+            deliver(0, dict(interaction, id="142", data={"type": 1, "name": "ping"}), 43, "INTERACTION_CREATE")
+            assert state["ping_pending"].wait(3), "No pre-ACK response"
+            # Explicit server heartbeat request, with a real measured ACK delay.
+            deliver(1, None)
+            opcode, beat = client_frame(stream)
+            assert opcode == 1 and json.loads(beat)["op"] == 1
+            time.sleep(0.06)
+            deliver(11, None)
+            for seq, kind, data in (
+                (44, 2, {"type": 1, "name": "ping"}),
+                (45, 3, {"component_type": 2, "custom_id": "check_ping"}),
+            ):
+                event = dict(interaction, id=str(100 + seq), type=kind, data=data, guild_id="123")
+                deliver(0, event, seq, "INTERACTION_CREATE")
             interaction["data"] = {"type": 1, "name": "userinfo",
                                    "options": [{"type": 6, "name": "usuario", "value": "175928847299117063"}],
                                    "resolved": {"users": {"175928847299117063": {
                                        "id": "175928847299117063", "username": "Ana", "avatar": None,
                                    }}}}
-        deliver(0, interaction, 43, "INTERACTION_CREATE", fragment=True)
+        deliver(0, interaction, 46 if state.get("syntax_r4") else 43, "INTERACTION_CREATE", fragment=True)
         assert state["edit_received"].wait(8), "Queued REST edit never arrived"
         frame(tls, 8, struct.pack("!H", 4004))
 
@@ -228,19 +244,40 @@ def serve(tls_config, state):
                             payload = json.loads(exact(data, int(headers["content-length"])))
                             assert method == "POST"
                             if state.get("syntax_r4"):
-                                assert payload["name"] == "userinfo"
-                                option, = payload["options"]
-                                assert option["name"] == "usuario" and option["type"] == 6
+                                assert payload["name"] in ("ping", "userinfo")
+                                if payload["name"] == "userinfo":
+                                    option, = payload["options"]
+                                    assert option["name"] == "usuario" and option["type"] == 6
+                                else:
+                                    assert not payload.get("options")
                             else:
                                 assert payload["name"] == "fixture"
                             state["commands"] += 1
-                            response(tls, 200, {"id": "75"})
+                            if state.get("reject_ping") and payload["name"] == "ping":
+                                response(tls, 403, {"message": "Forbidden"})
+                            else:
+                                response(tls, 200, {"id": "75"})
                     elif path == "/api/v10/webhooks/95/web-token?wait=true&with_components=true":
                         payload = json.loads(exact(data, int(headers["content-length"])))
                         assert method == "POST" and "authorization" not in headers
                         assert payload["flags"] == 32768 and payload["components"][0]["type"] == 17
                         state["webhooks"] += 1
                         response(tls, 200, {"id": "96"})
+                    elif path in ("/api/v10/interactions/142/token/callback", "/api/v10/interactions/144/token/callback", "/api/v10/interactions/145/token/callback"):
+                        payload = json.loads(exact(data, int(headers["content-length"])))
+                        assert method == "POST" and "authorization" not in headers
+                        assert payload["type"] == 4 and payload["data"]["flags"] == 32768
+                        root, = payload["data"]["components"]
+                        assert root["type"] == 17
+                        content = next(item["content"] for item in root["components"] if "Latencia:" in item.get("content", ""))
+                        if "/142/" in path:
+                            assert "Esperando el primer ACK" in content, content
+                            state["ping_pending"].set()
+                        else:
+                            latency = int(re.search(r"Latencia:\*\* (\d+) ms", content)[1])
+                            assert 40 <= latency < 5000, latency
+                            state["ping_callbacks"].append(path)
+                        response(tls, 204, None)
                     elif path == "/api/v10/interactions/71/token/callback":
                         payload = json.loads(exact(data, int(headers["content-length"])))
                         assert method == "POST" and "authorization" not in headers
@@ -542,7 +579,7 @@ def run_program(launcher, binary, tls, cert, directory, state):
             address = f"http://127.0.0.1:{proxy.server_address[1]}"
             return subprocess.run([launcher, binary], cwd=directory, capture_output=True, stdin=subprocess.DEVNULL,
                                   env=dict(os.environ, PATH="", NO_PROXY="", no_proxy="", TRIPOL_CA_BUNDLE=str(cert),
-                                           DISCORD_TOKEN="local.native.test",
+                                           DISCORD_TOKEN="" if state.get("syntax_r4") else "local.native.test",
                                            HTTPS_PROXY=address, https_proxy=address, WSS_PROXY=address, wss_proxy=address,
                                            ALL_PROXY=address, all_proxy=address),
                                   timeout=30, text=True)
@@ -589,17 +626,26 @@ def validate_automatic(source_compiler, launcher, tls, cert, directory, library=
 
 
 def validate_syntax_r4(compiler, launcher, tls, cert, directory, library):
-    source = library.parent / "examples" / "discord_userinfo_r4.tri"
+    source = directory / "discord-r4-stability.tri"
+    userinfo = (library.parent / "examples" / "discord_userinfo_r4.tri").read_text(encoding="utf-8")
+    ping = (library.parent / "examples" / "discord_ping_r4.tri").read_text(encoding="utf-8")
+    source.write_text(ping[:ping.rindex("bot.start()")] + userinfo[userinfo.index("func userinfo"):userinfo.rindex("bot.start()")] +
+                      'bot.start("local.native.test")\n', encoding="utf-8")
     binary = directory / ("userinfo.exe" if os.name == "nt" else "userinfo")
     built = subprocess.run([compiler, "build", source, "-o", binary, "--stdlib", library],
                            cwd=directory, capture_output=True, text=True, timeout=30,
                            env=dict(os.environ, PATH="", TRIPOL_NO_UPDATE="1"))
     assert built.returncode == 0, built
-    state = dict(syntax_r4=True, connections=0, discoveries=0, heartbeats=0, commands=0, resume=False,
+    state = dict(syntax_r4=True, connections=0, discoveries=0, heartbeats=0, commands=0, resume=False, ping_callbacks=[], ping_pending=Event(),
                  errors=[], callback_received=Event(), edit_received=Event())
     result = run_program(launcher, binary, tls, cert, directory, state)
     assert result.returncode == 0 and not state["errors"], (result, state)
-    assert state["commands"] == 1 and state["callback_received"].is_set() and state["resume"], state
+    assert state["commands"] == 2 and state["callback_received"].is_set() and state["resume"], state
+    assert len(state["ping_callbacks"]) == 2 and len(set(state["ping_callbacks"])) == 2, state
+    failed_state = dict(syntax_r4=True, reject_ping=True, connections=0, discoveries=0, commands=0, errors=[])
+    failure = run_program(launcher, binary, tls, cert, directory, failed_state)
+    assert failure.returncode != 0 and "could not register command ping" in failure.stdout, failure
+    assert failed_state["connections"] == 0 and not failed_state["errors"], failed_state
 
 
 def main():

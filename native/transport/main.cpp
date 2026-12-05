@@ -396,7 +396,9 @@ void bridge(Handle input, Handle output) {
             if (args[0].empty() || args[0].size() > 8 || !args[1].empty() || args[2].empty()) {
                 throw std::runtime_error("invalid HTTP bridge frame");
             }
-            if (args[0] == "route" || args[0] == "next" || args[0] == "complete" || args[0] == "queue" || args[0] == "cancelcb") {
+            if (args[0] == "gw_ping") {
+                reply(output, discord ? discord->continuation(args[0], args[2]) : "-1");
+            } else if (args[0] == "route" || args[0] == "next" || args[0] == "complete" || args[0] == "queue" || args[0] == "cancelcb") {
                 reply(output, discord ? discord->continuation(args[0], args[2]) : "0");
             } else if (args[0] == "regex") {
                 if (!patterns) patterns = std::make_unique<tripol::RegexService>();

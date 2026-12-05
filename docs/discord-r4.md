@@ -2,6 +2,23 @@
 
 TRIPOL v0.33.0 utiliza el transporte nativo de TRIPOL y conserva los métodos anteriores de Discord. / TRIPOL v0.33.0 uses the existing native transport and keeps the existing Discord methods.
 
+## Parche 0.33.1 (en desarrollo) / 0.33.1 patch (development)
+
+La versión pública sigue siendo 0.33.0. El parche requiere recompilar el bot y usar juntos el nuevo compilador, stdlib y lanzador; `discord.ping()` devuelve milisegundos reales del último Heartbeat ACK del Gateway, o -1 hasta el primer ACK de la conexión actual. / The public release remains 0.33.0. Rebuild the bot with the updated compiler, stdlib and launcher together. The ping is the Gateway heartbeat RTT, not message delivery latency.
+
+Ejecuta `bot.start()` con DISCORD_TOKEN en el entorno (recomendado); también puedes llamar `discord.login(secret)` antes de iniciar o usar `bot.start(secret)`. No publiques el secreto ni el binario que lo contiene. / The environment token remains recommended; explicit login and startup tokens are supported. Never publish credentials or binaries containing them.
+
+Si un slash no responde, comprueba la consola: el registro REST fallido, el comando sin ruta y la respuesta fallida ahora tienen diagnósticos. No se redirigen comandos entre ámbitos de servidor y globales. / Registration, unmatched routes and failed responses now have diagnostics. Guild and global command scopes remain distinct.
+
+```tripol
+import tripol.discord
+show discord.timestamp("2023-02-04T19:07:28.661000+00:00")
+```
+
+`discord.timestamp(iso, style="F")` genera el marcador de fecha de Discord usando segundos Unix y acepta fracciones y desplazamientos UTC. Devuelve una cadena vacía para valores inválidos. Los campos originales de User se conservan. Usa `"R"` para tiempo relativo. / The formatter generates native localized timestamp markup, supports fractions and offsets, and preserves raw User fields. Invalid values produce an empty string.
+
+[Ejemplo ping y botón / Ping and button example](../examples/discord_ping_r4.tri)
+
 ## Usuarios y comandos / Users and commands
 
 Lee `ctx.author` para obtener el autor tipado. `ctx.user("usuario")` devuelve un `User?` con el usuario seleccionado si Discord lo incluyó en `resolved.users`. Usa `ctx.user("usuario") ?? ctx.author` para dar valor predeterminado al comando. `User.created_at` se obtiene del snowflake y `User.joined_at` conserva el dato opcional de miembro. / Read the typed author or retrieve an optional selected user from the resolved interaction data. The snowflake supplies the account creation date. Guild membership data supplies the optional join date.
@@ -68,6 +85,7 @@ Registra un comando con `bot.command(name, description, handler)` y agrega opcio
 - `func Bot.on_message(self:Bot,handler:func(Message)->string) ->bool`
 - `func Bot.preview_event(self:Bot,event:string) ->string`
 - `func Bot.start(self:Bot) ->int`
+- `func Bot.start(self:Bot,secret:string) ->int`
 - `func Bot.start_with_events(self:Bot,registry:GatewayEvents) ->int`
 - `func GatewayEvent.field(self:GatewayEvent,name:string) ->string`
 - `func ignore_gateway_event(event:GatewayEvent) ->bool`
@@ -217,6 +235,7 @@ Registra un comando con `bot.command(name, description, handler)` y agrega opcio
 - `func Modal.help_text(self:Modal,content:string) ->bool`
 - `func Embed.author(self:Embed,name:string,url="",icon_url="") ->bool`
 - `func timestamp_valid(value:string) ->bool`
+- `func timestamp(value:string,style="F") ->string`
 - `func Embed.timestamp(self:Embed,value:string) ->bool`
 - `func embeds() ->Embeds`
 - `func Embeds.add(self:Embeds,embed:Embed) ->bool`

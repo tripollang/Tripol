@@ -38,8 +38,22 @@ assert stage(b"invalid", 0, 4, 1) == 0
     )
     assert result.returncode == 0, result
 
+    if platform == "windows":
+        # A fresh console exercises the same native DLL path as CMD. Leaving a
+        # stage active at process exit must not terminate on a joinable thread.
+        exit_probe = probe + """
+assert stage(b"Loading", 1, 4, 1) == 1
+assert stage(b"Generating", 3, 4, 1) == 1
+assert stop() == 1
+assert stage(b"Writing", 4, 4, 1) == 1
+"""
+        result = subprocess.run([sys.executable, "-c", exit_probe, str(helper)],
+                                cwd=sandbox, env=env, timeout=30,
+                                creationflags=subprocess.CREATE_NEW_CONSOLE)
+        assert result.returncode == 0, result
+        return {"helper_loaded": True, "interactive": "Windows console stage and process-exit regression"}
     if platform != "linux":
-        return {"helper_loaded": True, "interactive": "not exercised on Windows CI"}
+        return {"helper_loaded": True, "interactive": "not exercised"}
     import errno
     import pty
     import select
